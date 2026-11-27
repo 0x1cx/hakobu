@@ -6,6 +6,7 @@ import { useStore, type MascotState, type NativeEffect, type Wallpaper } from ".
 import { status } from "../status";
 import { invoke } from "@tauri-apps/api/core";
 import { errorText, inTauri, notify } from "../api";
+import { changeDir, openDir, setConnections } from "../downloads";
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -50,12 +51,12 @@ function applyEffect(effect: NativeEffect) {
   else win.setEffects({ effects: [effect === "mica" ? Effect.Mica : Effect.Acrylic] });
 }
 
-function Stepper({ value }: { value: number }) {
+function Stepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (v: number) => void }) {
   return (
     <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-      <button className="btn" aria-label="Less">-</button>
+      <button className="btn" aria-label="Less" disabled={value <= min} onClick={() => onChange(value - 1)}>-</button>
       <span style={{ width: 28, textAlign: "center", fontWeight: 700 }}>{value}</span>
-      <button className="btn" aria-label="More">+</button>
+      <button className="btn" aria-label="More" disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
     </span>
   );
 }
@@ -73,6 +74,9 @@ export function Settings() {
   const source = useStore((s) => s.source);
   const mascot = useStore((s) => s.mascot);
   const file = useRef<HTMLInputElement>(null);
+  const dl = useStore((s) => s.dl);
+  const perFile = dl?.per_file ?? 8;
+  const cap = dl?.cap ?? 16;
 
   const pickWallpaper = (w: Wallpaper) => {
     if (w === "image" && !imageUrl) return file.current?.click();
@@ -101,16 +105,16 @@ export function Settings() {
     <div className="scroll" style={{ flex: 1, minHeight: 0, margin: "0 -6px", padding: "10px 6px 4px" }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "24px 12px", alignItems: "start" }}>
         <Group tag="download folder">
-          <div className="ellipsis">→ Downloads\torbox</div>
+          <div className="ellipsis" title={dl?.download_dir}>→ {dl?.download_dir ?? "Downloads"}</div>
           <div style={{ display: "flex", gap: 6 }}>
-            <button className="btn">change</button>
-            <button className="btn">open</button>
+            <button className="btn" onClick={changeDir}>change</button>
+            <button className="btn" onClick={openDir}>open</button>
           </div>
         </Group>
         <Group tag="connections">
-          <Line label="per file"><Stepper value={8} /></Line>
-          <Line label="total cap"><Stepper value={16} /></Line>
-          <span className="muted">files past the cap wait their turn</span>
+          <Line label="per file"><Stepper value={perFile} min={1} max={16} onChange={(v) => setConnections(v, cap)} /></Line>
+          <Line label="total cap"><Stepper value={cap} min={1} max={64} onChange={(v) => setConnections(perFile, v)} /></Line>
+          <span className="muted">files past the cap wait their turn · per file applies to new downloads</span>
         </Group>
         <Group tag="wallpaper">
           <Choice options={[["scene", "scene"], ["image", "own image"], ["none", "none"]]} value={wallpaper} onPick={pickWallpaper} />

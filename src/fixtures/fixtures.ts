@@ -2,7 +2,8 @@
 
 export type RowState = "saving" | "paused" | "fetching" | "cached" | "done" | "error";
 
-export type TorrentFile = { name: string; size: number; picked: boolean };
+/** `path` is the full name from TorBox, folders included; `name` is what the files tile shows. */
+export type TorrentFile = { id?: number; name: string; path?: string; size: number; picked: boolean; infected?: boolean };
 
 export type QueueItem = {
   id: number;
@@ -16,6 +17,10 @@ export type QueueItem = {
   seeds?: number;
   savedMinutesAgo?: number;
   reason?: string;
+  /** The row is about a download on this pc, not about TorBox. */
+  local?: boolean;
+  /** Ready on TorBox, so its files can be downloaded now. */
+  ready?: boolean;
 };
 
 const KB = 1024;

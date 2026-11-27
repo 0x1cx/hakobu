@@ -1,4 +1,9 @@
-use std::sync::Mutex;
+use crate::downloader::Downloader;
+use crate::settings::{Pick, Settings};
+use serde::Serialize;
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 /// A device sign-in in progress. Lives only in Rust: the UI sees the 6-digit code alone.
@@ -10,14 +15,39 @@ pub struct Device {
     pub page: String,
 }
 
+/// One journal line. Never holds a URL or the key.
+#[derive(Clone, Serialize)]
+pub struct Entry {
+    pub at: u64,
+    pub kind: &'static str,
+    pub text: String,
+}
+
+pub const JOURNAL_LEN: usize = 200;
+
 pub struct AppState {
     pub http: reqwest::Client,
     pub device: Mutex<Option<Device>>,
     pub next_device: Mutex<u64>,
+    pub dl: Arc<Downloader>,
+    pub settings: Mutex<Settings>,
+    pub settings_file: PathBuf,
+    pub state_file: PathBuf,
+    /// The OS Downloads folder, used when no folder is set.
+    pub default_dir: PathBuf,
+    pub picks: Mutex<Vec<Pick>>,
+    /// Newest first.
+    pub journal: Mutex<VecDeque<Entry>>,
 }
 
 impl AppState {
-    pub fn new() -> Self {
-        AppState { http: crate::api::client(), device: Mutex::new(None), next_device: Mutex::new(0) }
+    pub fn download_dir(&self) -> PathBuf {
+        self.settings.lock().unwrap().download_dir.clone().unwrap_or_else(|| self.default_dir.clone())
+    }
+
+    /// Saves picks, downloads and today's byte count to the app state file.
+    pub fn save(&self) {
+        let saved = crate::settings::Saved { picks: self.picks.lock().unwrap().clone(), downloads: self.dl.records(), today: self.dl.today() };
+        crate::settings::save(&self.state_file, &saved);
     }
 }

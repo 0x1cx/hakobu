@@ -2,9 +2,12 @@
 
 use crate::api::{self, Added, ApiError, Me, Source, Torrent};
 use crate::auth;
+use crate::downloader::{State as DlState, View};
 use crate::magnet;
-use crate::state::{AppState, Device};
-use serde::Serialize;
+use crate::paths;
+use crate::settings::{self, Pick};
+use crate::state::{AppState, Device, Entry};
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::{Duration, Instant};
 use tauri::State;
@@ -148,7 +151,10 @@ pub async fn add_magnet(state: State<'_, AppState>, magnet: String, seed: u8, al
     if magnet::info_hash(&magnet).is_none() {
         return Err(ApiError::local("LOCAL", "that is not a magnet link with a btih hash"));
     }
-    api::create_torrent(&state.http, &auth::require()?, Source::Magnet(magnet), seed.clamp(1, 3), allow_zip).await
+    let name = magnet::display_name(&magnet).or_else(|| magnet::info_hash(&magnet)).unwrap_or_default();
+    let added = api::create_torrent(&state.http, &auth::require()?, Source::Magnet(magnet), seed.clamp(1, 3), allow_zip).await?;
+    state.dl.note("add", format!("{name} sent to torbox"));
+    Ok(added)
 }
 
 /// Reads a dropped or picked .torrent file (10 MB at most) and sends it to TorBox.
@@ -164,7 +170,9 @@ pub async fn add_torrent_file(state: State<'_, AppState>, path: String, seed: u8
         return Err(ApiError::local("LOCAL", format!("{name} is over 10 MB")));
     }
     let bytes = std::fs::read(path).map_err(|_| ApiError::local("LOCAL", format!("could not read {name}")))?;
-    api::create_torrent(&state.http, &auth::require()?, Source::File { name, bytes }, seed.clamp(1, 3), allow_zip).await
+    let added = api::create_torrent(&state.http, &auth::require()?, Source::File { name: name.clone(), bytes }, seed.clamp(1, 3), allow_zip).await?;
+    state.dl.note("add", format!("{name} sent to torbox"));
+    Ok(added)
 }
 
 /// Opens the system file picker for .torrent files and returns the chosen paths.
@@ -182,4 +190,149 @@ pub async fn control(state: State<'_, AppState>, operation: String, id: i64) -> 
         return Err(ApiError::local("LOCAL", "unknown operation"));
     }
     api::control_torrent(&state.http, &auth::require()?, &operation, id).await
+}
+
+#[derive(Clone, Serialize)]
+pub struct Progress {
+    jobs: Vec<View>,
+    /// Bytes saved to disk since local midnight.
+    today: u64,
+}
+
+pub fn progress(state: &AppState) -> Progress {
+    Progress { jobs: state.dl.views(), today: state.dl.today().1 }
+}
+
+#[tauri::command]
+pub fn downloads(state: State<'_, AppState>) -> Progress {
+    progress(&state)
+}
+
+#[tauri::command]
+pub fn journal(state: State<'_, AppState>) -> Vec<Entry> {
+    state.journal.lock().unwrap().iter().cloned().collect()
+}
+
+#[tauri::command]
+pub fn picks(state: State<'_, AppState>) -> Vec<Pick> {
+    state.picks.lock().unwrap().clone()
+}
+
+#[derive(Deserialize)]
+pub struct GetFile {
+    id: i64,
+    /// The name from `mylist`, folders included. Untrusted: paths.rs makes it safe.
+    name: String,
+    size: f64,
+}
+
+/// Starts downloading the given files of a torrent that is ready on TorBox.
+#[tauri::command]
+pub async fn get_files(state: State<'_, AppState>, torrent_id: i64, torrent_name: String, files: Vec<GetFile>) -> Result<(), ()> {
+    let dir = state.download_dir();
+    state.picks.lock().unwrap().retain(|p| p.torrent_id != torrent_id);
+    for f in files {
+        match paths::safe_join(&dir, &f.name) {
+            Some(path) => state.dl.add(torrent_id, &torrent_name, f.id, &f.name, path, f.size.max(0.0) as u64).await,
+            None => state.dl.note("warn", format!("skipped a file in {torrent_name} whose name has nothing usable left")),
+        }
+    }
+    state.save();
+    Ok(())
+}
+
+/// Keeps the picks for a torrent TorBox is still fetching. The UI starts them once it is ready.
+#[tauri::command]
+pub fn pick_later(state: State<'_, AppState>, torrent_id: i64, torrent_name: String, file_ids: Vec<i64>) {
+    let mut picks = state.picks.lock().unwrap();
+    picks.retain(|p| p.torrent_id != torrent_id);
+    picks.push(Pick { torrent_id, torrent_name, file_ids });
+    drop(picks);
+    state.save();
+}
+
+#[tauri::command]
+pub fn pause_torrent(state: State<'_, AppState>, id: i64) {
+    for f in state.dl.keys_for(id) {
+        state.dl.pause(id, f);
+    }
+}
+
+#[tauri::command]
+pub async fn resume_torrent(state: State<'_, AppState>, id: i64) -> Result<(), ()> {
+    for f in state.dl.keys_for(id) {
+        state.dl.resume(id, f).await;
+    }
+    Ok(())
+}
+
+/// Forgets the local downloads of a torrent and its picks. With `delete_files`, also deletes what was saved.
+#[tauri::command]
+pub async fn remove_local(state: State<'_, AppState>, id: i64, delete_files: bool) -> Result<(), ()> {
+    state.picks.lock().unwrap().retain(|p| p.torrent_id != id);
+    for f in state.dl.keys_for(id) {
+        state.dl.remove(id, f, delete_files).await;
+    }
+    state.save();
+    Ok(())
+}
+
+/// Shows the first finished file of a torrent in the system file manager.
+#[tauri::command]
+pub fn open_download(state: State<'_, AppState>, id: i64) -> Result<(), ApiError> {
+    let view = state.dl.views().into_iter().find(|v| v.torrent_id == id && v.state == DlState::Done).ok_or(ApiError::local("LOCAL", "nothing saved for this one yet"))?;
+    tauri_plugin_opener::reveal_item_in_dir(&view.path).map_err(|_| ApiError::local("LOCAL", "could not open the file manager"))
+}
+
+#[derive(Serialize)]
+pub struct SettingsView {
+    download_dir: String,
+    per_file: usize,
+    cap: usize,
+}
+
+fn settings_view(state: &AppState) -> SettingsView {
+    // download_dir() takes the settings lock itself, so it runs before the lock below.
+    let download_dir = state.download_dir().to_string_lossy().into_owned();
+    let s = state.settings.lock().unwrap();
+    SettingsView { download_dir, per_file: s.per_file, cap: s.cap }
+}
+
+#[tauri::command]
+pub fn settings(state: State<'_, AppState>) -> SettingsView {
+    settings_view(&state)
+}
+
+/// Opens the system folder picker and saves the choice as the download folder.
+#[tauri::command]
+pub async fn pick_download_dir(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<SettingsView, ()> {
+    use tauri_plugin_dialog::DialogExt;
+    if let Some(dir) = app.dialog().file().set_directory(state.download_dir()).blocking_pick_folder().and_then(|f| f.into_path().ok()) {
+        let mut s = state.settings.lock().unwrap();
+        s.download_dir = Some(dir);
+        settings::save(&state.settings_file, &*s);
+    }
+    Ok(settings_view(&state))
+}
+
+#[tauri::command]
+pub fn open_download_dir(state: State<'_, AppState>) -> Result<(), ApiError> {
+    let dir = state.download_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    tauri_plugin_opener::open_path(&dir, None::<&str>).map_err(|_| ApiError::local("LOCAL", "could not open the folder"))
+}
+
+/// Connections per file apply to files started from now on; the global cap applies right away.
+#[tauri::command]
+pub async fn set_connections(state: State<'_, AppState>, per_file: usize, cap: usize) -> Result<SettingsView, ()> {
+    let (per_file, cap) = (per_file.clamp(1, 16), cap.clamp(1, 64));
+    state.dl.set_per_file(per_file);
+    state.dl.set_cap(cap);
+    {
+        let mut s = state.settings.lock().unwrap();
+        s.per_file = per_file;
+        s.cap = cap;
+        settings::save(&state.settings_file, &*s);
+    }
+    Ok(settings_view(&state))
 }

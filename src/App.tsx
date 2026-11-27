@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Wallpaper } from "./components/Wallpaper";
@@ -9,16 +9,22 @@ import { Add } from "./screens/Add";
 import { Cloud } from "./screens/Cloud";
 import { Settings } from "./screens/Settings";
 import { SignIn } from "./screens/SignIn";
-import { useStore } from "./store/store";
+import { sampleOnly, useStore } from "./store/store";
 import { addFiles, inTauri, startPolling } from "./api";
 import { growWindow, showWindow, shrinkWindow } from "./window";
+import { startLocal } from "./downloads";
+import type { Confirm } from "./store/store";
 
 const screens = { downloads: Downloads, add: Add, cloud: Cloud, settings: Settings, signin: SignIn };
 
 function ConfirmBox() {
   const confirm = useStore((s) => s.confirm);
+  return confirm ? <ConfirmDialog key={`${confirm.title} ${confirm.name}`} confirm={confirm} /> : null;
+}
+
+function ConfirmDialog({ confirm }: { confirm: Confirm }) {
   const set = useStore((s) => s.set);
-  if (!confirm) return null;
+  const [checked, setChecked] = useState(false);
   const close = () => set({ confirm: null });
   return (
     <div style={{ position: "absolute", inset: 0, zIndex: 20, display: "grid", placeItems: "center", background: "rgba(15, 15, 26, 0.45)" }} onClick={close}>
@@ -26,9 +32,15 @@ function ConfirmBox() {
         <div className="tag">{confirm.title}</div>
         {confirm.name && <div className="ellipsis" style={{ fontWeight: 700 }}>{confirm.name}</div>}
         <div className="muted">{confirm.text}</div>
+        {confirm.check && (
+          <button role="checkbox" aria-checked={checked} onClick={() => setChecked(!checked)} style={{ display: "flex", gap: 8, padding: 0, border: 0, background: "transparent", color: "var(--text)", fontSize: 12.5, textAlign: "left" }}>
+            <span style={{ color: checked ? "var(--accent)" : "var(--muted)", fontWeight: 700 }}>{checked ? "[x]" : "[ ]"}</span>
+            <span className={checked ? undefined : "muted"}>{confirm.check}</span>
+          </button>
+        )}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 6 }}>
           <button className="btn" autoFocus onClick={close}>keep</button>
-          <button className="btn danger" onClick={() => { close(); confirm.run(); }}>{confirm.action}</button>
+          <button className="btn danger" onClick={() => { close(); confirm.run(checked); }}>{confirm.action}</button>
         </div>
       </div>
     </div>
@@ -83,6 +95,8 @@ export default function App() {
   // First run, or a cleared key: go to sign-in. The intro plays meanwhile.
   useEffect(() => {
     if (!inTauri) return;
+    startLocal();
+    if (sampleOnly) return;
     const set = useStore.getState().set;
     invoke<boolean>("has_key").then(
       (has) => set(has ? { signedIn: true } : { signedIn: false, screen: "signin" }),
