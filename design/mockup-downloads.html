@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TorBox Client mockup: downloads</title>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+input::placeholder{color:#b4bce0;opacity:1}
+</style>
+<div style="position:relative;width:1280px;height:800px;overflow:hidden;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.45;color:#c0caf5;background:#16162e">
+
+<svg aria-hidden="true" viewBox="0 0 1280 800" width="1280" height="800" style="position:absolute;left:0;top:0">
+<defs>
+<linearGradient id="t2sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16162e"/><stop offset=".4" stop-color="#3b2a6b"/><stop offset=".7" stop-color="#a8549a"/><stop offset=".9" stop-color="#f08aa6"/><stop offset="1" stop-color="#e79a8a"/></linearGradient>
+<linearGradient id="t2sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe29a"/><stop offset="1" stop-color="#ff7eb6"/></linearGradient>
+<mask id="t2m"><rect width="1280" height="800" fill="#fff"/><rect x="560" y="520" width="400" height="5" fill="#000"/><rect x="560" y="548" width="400" height="8" fill="#000"/><rect x="560" y="580" width="400" height="11" fill="#000"/><rect x="560" y="616" width="400" height="14" fill="#000"/><rect x="560" y="656" width="400" height="18" fill="#000"/></mask>
+</defs>
+<rect width="1280" height="800" fill="url(#t2sky)"/>
+<g fill="#fff" opacity=".85"><circle cx="90" cy="70" r="1.5"/><circle cx="260" cy="130" r="1.1"/><circle cx="470" cy="60" r="1.5"/><circle cx="640" cy="150" r="1.1"/><circle cx="860" cy="90" r="1.5"/><circle cx="1050" cy="170" r="1.1"/><circle cx="1200" cy="60" r="1.5"/><circle cx="380" cy="230" r="1.2"/><circle cx="1130" cy="270" r="1.2"/></g>
+<circle cx="760" cy="540" r="170" fill="url(#t2sun)" mask="url(#t2m)"/>
+<g fill="#f7b6d2" opacity=".32"><ellipse cx="240" cy="470" rx="190" ry="34"/><ellipse cx="330" cy="444" rx="110" ry="30"/><ellipse cx="1090" cy="410" rx="210" ry="36"/><ellipse cx="1010" cy="384" rx="110" ry="30"/></g>
+<path d="M0 800 L0 700 L70 700 L70 672 L150 672 L150 712 L250 712 L250 684 L300 660 L350 684 L350 720 L470 720 L470 690 L560 690 L560 726 L700 726 L700 696 L780 696 L780 668 L850 668 L850 716 L980 716 L980 688 L1030 664 L1080 688 L1080 722 L1190 722 L1190 694 L1280 694 L1280 800 Z" fill="#1a1430"/>
+<g stroke="#1a1430" stroke-width="5" stroke-linecap="round" fill="none"><path d="M196 360 V800"/><path d="M150 392 H242"/><path d="M162 424 H230"/><path d="M1120 430 V800"/><path d="M1086 456 H1154"/></g>
+<g stroke="#1a1430" stroke-width="1.6" fill="none"><path d="M0 372 Q80 410 150 392"/><path d="M242 392 Q660 520 1086 456"/><path d="M230 424 Q660 548 1086 468"/><path d="M1154 456 Q1220 478 1280 452"/></g>
+<g fill="#ffe29a" opacity=".9"><rect x="92" y="684" width="6" height="8"/><rect x="286" y="694" width="6" height="8"/><rect x="500" y="702" width="6" height="8"/><rect x="804" y="682" width="6" height="8"/><rect x="1016" y="698" width="6" height="8"/><rect x="1220" y="706" width="6" height="8"/></g>
+</svg>
+<div style="position:absolute;left:0;top:0;width:1280px;height:800px;background:rgba(15,15,26,.3)"></div>
+
+<div style="position:relative;box-sizing:border-box;width:1280px;height:800px;padding:14px;display:flex;flex-direction:column;gap:12px">
+
+<div style="height:44px;flex-shrink:0;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:rgba(26,27,38,.64);backdrop-filter:blur(20px) saturate(150%);border:1px solid rgba(192,202,245,.16);border-radius:14px;box-shadow:0 10px 30px rgba(10,10,25,.4),inset 0 1px 0 rgba(255,255,255,.07)">
+<nav style="display:flex;gap:6px">
+<button style="display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:9px;font-size:12px;border:0;background:#c4a7ff;color:#1a1b26;font-weight:700"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg><span>downloads</span></button>
+<button style="display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:9px;font-size:12px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#c0caf5"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>add</span></button>
+<button style="display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:9px;font-size:12px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#c0caf5"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 010-8 5 5 0 019.6 1.5A3.5 3.5 0 0117 18H7z"/></svg><span>cloud</span></button>
+<button style="display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:9px;font-size:12px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#c0caf5"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>settings</span></button>
+</nav>
+<div style="font-weight:700;letter-spacing:.08em">torbox-client <span style="color:#b4bce0;font-weight:400">· downloads</span></div>
+<div style="display:flex;align-items:center;gap:14px">
+<span style="color:#7dcfff">↓ 52.4 MB/s</span>
+<span style="color:#9ece6a">● api ok</span>
+<div style="display:flex;gap:4px">
+<button aria-label="Minimize" style="width:30px;height:30px;border-radius:9px;border:0;background:transparent;color:#b4bce0;display:grid;place-items:center;padding:0"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+<button aria-label="Maximize" style="width:30px;height:30px;border-radius:9px;border:0;background:transparent;color:#b4bce0;display:grid;place-items:center;padding:0"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+<button aria-label="Close" style="width:30px;height:30px;border-radius:9px;border:0;background:transparent;color:#ff8fa3;display:grid;place-items:center;padding:0"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+</div>
+</div>
+
+<div style="flex:1;min-height:0;display:flex;gap:12px">
+
+<div style="width:372px;flex-shrink:0;display:flex;flex-direction:column;gap:12px">
+
+<div style="position:relative;box-sizing:border-box;padding:22px 18px 16px;display:flex;flex-direction:column;gap:12px;background:rgba(26,27,38,.64);backdrop-filter:blur(20px) saturate(150%);border:1px solid rgba(192,202,245,.16);border-radius:14px;box-shadow:0 10px 30px rgba(10,10,25,.4),inset 0 1px 0 rgba(255,255,255,.07)">
+<div style="position:absolute;top:-10px;left:16px;padding:0 8px;height:20px;line-height:20px;border-radius:6px;background:#24253a;border:1px solid rgba(192,202,245,.16);font-size:11.5px;color:#c4a7ff">hako@torbox</div>
+<div style="display:flex;justify-content:center"><pre style="margin:0;font-family:inherit;font-size:13px;line-height:1.2;color:#f7a8d0;text-shadow:0 0 14px rgba(247,168,208,.45)">      /\     /\
+     /  \___/  \
+    (   &gt;   &lt;   )
+    (     w     )
+ .--(")-------(")--.
+ |   t o r b o x   |
+ |     [ &gt;&gt;&gt; ]     |
+ '-----------------'</pre></div>
+<div style="text-align:center"><span style="color:#b4bce0">[ downloading ] </span><span style="color:#f7a8d0">(๑&gt;ᴗ&lt;๑) </span><span>nom nom, 1 file</span></div>
+<div style="border-top:1px dashed rgba(192,202,245,.2)"></div>
+<div style="display:grid;grid-template-columns:84px minmax(0,1fr);row-gap:4px">
+<span style="color:#7dcfff">plan</span><span>standard</span>
+<span style="color:#7dcfff">expires</span><span>in 23 days</span>
+<span style="color:#7dcfff">cloud</span><span>9.1 GB on torbox</span>
+<span style="color:#7dcfff">active</span><span>1 downloading, 1 fetching</span>
+<span style="color:#7dcfff">today</span><span>2.0 GB saved to disk</span>
+<span style="color:#7dcfff">shell</span><span>tauri 2 + rust</span>
+</div>
+<div aria-hidden="true" style="display:flex;gap:6px"><div style="width:26px;height:14px;border-radius:4px;background:#ff8fa3"></div><div style="width:26px;height:14px;border-radius:4px;background:#ff9e64"></div><div style="width:26px;height:14px;border-radius:4px;background:#e0af68"></div><div style="width:26px;height:14px;border-radius:4px;background:#9ece6a"></div><div style="width:26px;height:14px;border-radius:4px;background:#7dcfff"></div><div style="width:26px;height:14px;border-radius:4px;background:#8fb3ff"></div><div style="width:26px;height:14px;border-radius:4px;background:#c4a7ff"></div><div style="width:26px;height:14px;border-radius:4px;background:#f7a8d0"></div></div>
+</div>
+
+<div style="position:relative;flex:1;min-height:0;box-sizing:border-box;padding:22px 18px 16px;display:flex;flex-direction:column;gap:6px;background:rgba(26,27,38,.64);backdrop-filter:blur(20px) saturate(150%);border:1px solid rgba(192,202,245,.16);border-radius:14px;box-shadow:0 10px 30px rgba(10,10,25,.4),inset 0 1px 0 rgba(255,255,255,.07)">
+<div style="position:absolute;top:-10px;left:16px;padding:0 8px;height:20px;line-height:20px;border-radius:6px;background:#24253a;border:1px solid rgba(192,202,245,.16);font-size:11.5px;color:#c4a7ff">files · tears-of-steel-1080p</div>
+<div style="display:flex;align-items:center;gap:8px"><button role="checkbox" aria-checked="true" aria-label="Include tears_of_steel_1080p.mov" style="height:26px;padding:0 4px;border:0;background:transparent;color:#c4a7ff;font-size:12.5px;font-weight:700">[x]</button><span style="flex:1;min-width:0;color:#c0caf5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">tears_of_steel_1080p.mov</span><span style="color:#b4bce0">6.6 GB</span></div>
+<div style="display:flex;align-items:center;gap:8px"><button role="checkbox" aria-checked="true" aria-label="Include subs/en.srt" style="height:26px;padding:0 4px;border:0;background:transparent;color:#c4a7ff;font-size:12.5px;font-weight:700">[x]</button><span style="flex:1;min-width:0;color:#c0caf5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">subs/en.srt</span><span style="color:#b4bce0">48 KB</span></div>
+<div style="display:flex;align-items:center;gap:8px"><button role="checkbox" aria-checked="false" aria-label="Include subs/es.srt" style="height:26px;padding:0 4px;border:0;background:transparent;color:#b4bce0;font-size:12.5px;font-weight:700">[ ]</button><span style="flex:1;min-width:0;color:#b4bce0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">subs/es.srt</span><span style="color:#b4bce0">51 KB</span></div>
+<div style="display:flex;align-items:center;gap:8px"><button role="checkbox" aria-checked="false" aria-label="Include poster.png" style="height:26px;padding:0 4px;border:0;background:transparent;color:#b4bce0;font-size:12.5px;font-weight:700">[ ]</button><span style="flex:1;min-width:0;color:#b4bce0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">poster.png</span><span style="color:#b4bce0">2.1 MB</span></div>
+<div style="display:flex;align-items:center;gap:8px"><button role="checkbox" aria-checked="false" aria-label="Include readme.txt" style="height:26px;padding:0 4px;border:0;background:transparent;color:#b4bce0;font-size:12.5px;font-weight:700">[ ]</button><span style="flex:1;min-width:0;color:#b4bce0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">readme.txt</span><span style="color:#b4bce0">2 KB</span></div>
+<div style="margin-top:auto;color:#b4bce0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">→ Downloads\torbox\tears-of-steel-1080p</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px dashed rgba(192,202,245,.2)"><span style="color:#b4bce0">2 of 5 files · 6.6 GB</span><button style="height:28px;padding:0 12px;border-radius:8px;border:0;background:#c4a7ff;color:#1a1b26;font-size:12px;font-weight:700">get when ready</button></div>
+</div>
+
+</div>
+
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:12px">
+
+<div style="flex-shrink:0;display:flex;align-items:center;gap:10px;padding:9px 10px 9px 16px;background:rgba(26,27,38,.64);backdrop-filter:blur(20px) saturate(150%);border:1px solid rgba(192,202,245,.16);border-radius:14px;box-shadow:0 10px 30px rgba(10,10,25,.4),inset 0 1px 0 rgba(255,255,255,.07)">
+<span style="color:#f7a8d0">hako</span><span style="color:#b4bce0">~</span><span style="color:#c4a7ff;font-weight:700">❯</span>
+<input type="text" aria-label="Magnet link" placeholder="paste a magnet link, or drop a .torrent anywhere" style="flex:1;min-width:0;height:38px;box-sizing:border-box;padding:0 12px;border-radius:9px;border:1px solid rgba(192,202,245,.18);background:rgba(15,15,26,.45);color:#c0caf5;font-family:inherit;font-size:12.5px">
+<button style="height:38px;padding:0 16px;border-radius:9px;border:0;background:#c4a7ff;color:#1a1b26;font-size:12.5px;font-weight:700">send to torbox</button>
+</div>
+
+<div style="position:relative;flex:1;min-height:0;box-sizing:border-box;padding:22px 14px 14px;display:flex;flex-direction:column;gap:8px;background:rgba(26,27,38,.64);backdrop-filter:blur(20px) saturate(150%);border:1px solid rgba(192,202,245,.16);border-radius:14px;box-shadow:0 10px 30px rgba(10,10,25,.4),inset 0 1px 0 rgba(255,255,255,.07)">
+<div style="position:absolute;top:-10px;left:16px;padding:0 8px;height:20px;line-height:20px;border-radius:6px;background:#24253a;border:1px solid rgba(192,202,245,.16);font-size:11.5px;color:#c4a7ff">queue · 5</div>
+
+<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:rgba(15,15,26,.36);border:1px solid rgba(192,202,245,.08)">
+<span aria-hidden="true" style="width:14px;color:#7dcfff;font-weight:700">↓</span>
+<div style="flex:1;min-width:0"><div style="display:flex;gap:12px"><span style="flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">archlinux-2026.11.01-x86_64.iso</span><span style="color:#b4bce0">1.3 GB</span></div><div style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#7dcfff">█████████████</span><span style="color:#565f89">░░░░░░░</span><span> 64%</span><span style="color:#b4bce0"> · 52.4 MB/s · eta 0:09 · </span><span style="color:#7dcfff">(๑&gt;ᴗ&lt;๑) </span><span style="color:#7dcfff">saving to disk</span></div></div>
+<div style="display:flex;gap:6px"><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#c0caf5;font-size:12px">pause</button><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#ff8fa3;font-size:12px">rm</button></div>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:rgba(196,167,255,.1);border:1px solid #c4a7ff">
+<span aria-hidden="true" style="width:14px;color:#e0af68;font-weight:700">~</span>
+<div style="flex:1;min-width:0"><div style="display:flex;gap:12px"><span style="flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">tears-of-steel-1080p</span><span style="color:#b4bce0">5 files · 6.7 GB</span></div><div style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#e0af68">██████</span><span style="color:#565f89">░░░░░░░░░░░░░░</span><span> 31%</span><span style="color:#b4bce0"> · 38 seeds · cloud eta 4:20 · </span><span style="color:#e0af68">(・ω・)ゞ </span><span style="color:#e0af68">torbox is fetching</span></div></div>
+<div style="display:flex;gap:6px"><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#c0caf5;font-size:12px">pause</button><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#ff8fa3;font-size:12px">rm</button></div>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:rgba(15,15,26,.36);border:1px solid rgba(192,202,245,.08)">
+<span aria-hidden="true" style="width:14px;color:#c4a7ff;font-weight:700">*</span>
+<div style="flex:1;min-width:0"><div style="display:flex;gap:12px"><span style="flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">fedora-workstation-live-x86_64.iso</span><span style="color:#b4bce0">2.4 GB</span></div><div style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#c4a7ff">████████████████████</span><span> cached</span><span style="color:#b4bce0"> · ready on torbox · </span><span style="color:#c4a7ff">(ﾉ´ヮ´)ﾉ*:･ﾟ✧ </span><span style="color:#c4a7ff">instant</span></div></div>
+<div style="display:flex;gap:6px"><button style="height:28px;padding:0 10px;border-radius:8px;border:0;background:#c4a7ff;color:#1a1b26;font-size:12px;font-weight:700">get</button><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#ff8fa3;font-size:12px">rm</button></div>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:rgba(15,15,26,.36);border:1px solid rgba(192,202,245,.08)">
+<span aria-hidden="true" style="width:14px;color:#9ece6a;font-weight:700">✓</span>
+<div style="flex:1;min-width:0"><div style="display:flex;gap:12px"><span style="flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sintel.2010.4K.mkv</span><span style="color:#b4bce0">2.0 GB</span></div><div style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#9ece6a">████████████████████</span><span> 100%</span><span style="color:#b4bce0"> · saved 4 min ago · </span><span style="color:#9ece6a">(ノ◕ヮ◕)ノ*:・゚✧ </span><span style="color:#9ece6a">all done</span></div></div>
+<div style="display:flex;gap:6px"><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#c0caf5;font-size:12px">open</button><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#ff8fa3;font-size:12px">rm</button></div>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:rgba(15,15,26,.36);border:1px solid rgba(192,202,245,.08)">
+<span aria-hidden="true" style="width:14px;color:#ff8fa3;font-weight:700">!</span>
+<div style="flex:1;min-width:0"><div style="display:flex;gap:12px"><span style="flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">nixos-gnome-x86_64-linux.iso</span><span style="color:#b4bce0">3.1 GB</span></div><div style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#ff8fa3">██</span><span style="color:#565f89">░░░░░░░░░░░░░░░░░░</span><span> 8%</span><span style="color:#b4bce0"> · 0 seeds · stalled · </span><span style="color:#ff8fa3">(╥﹏╥) </span><span style="color:#ff8fa3">something broke</span></div></div>
+<div style="display:flex;gap:6px"><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#c0caf5;font-size:12px">retry</button><button style="height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(192,202,245,.16);background:transparent;color:#ff8fa3;font-size:12px">rm</button></div>
+</div>
+
+<div style="margin-top:auto;display:flex;justify-content:space-between;color:#b4bce0;font-size:12px;padding:0 4px"><span>5 items · 15.5 GB total</span><span>↓ saving · ~ fetching · * cached · ✓ done · ! error</span></div>
+</div>
+
+<div style="position:relative;flex-shrink:0;box-sizing:border-box;padding:20px 16px 12px;background:rgba(26,27,38,.64);backdrop-filter:blur(20px) saturate(150%);border:1px solid rgba(192,202,245,.16);border-radius:14px;box-shadow:0 10px 30px rgba(10,10,25,.4),inset 0 1px 0 rgba(255,255,255,.07)">
+<div style="position:absolute;top:-10px;left:16px;padding:0 8px;height:20px;line-height:20px;border-radius:6px;background:#24253a;border:1px solid rgba(192,202,245,.16);font-size:11.5px;color:#c4a7ff">journal</div>
+<div style="display:grid;grid-template-columns:70px 52px minmax(0,1fr);row-gap:3px;font-size:12px">
+<span style="color:#b4bce0">19:31:02</span><span style="color:#9ece6a">done</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sintel.2010.4K.mkv saved to Downloads\torbox</span>
+<span style="color:#b4bce0">19:30:41</span><span style="color:#c4a7ff">cache</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">fedora iso was already cached, ready instantly</span>
+<span style="color:#b4bce0">19:29:17</span><span style="color:#7dcfff">add</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">archlinux-2026.11.01-x86_64.iso sent to torbox</span>
+<span style="color:#b4bce0">19:28:55</span><span style="color:#ff8fa3">warn</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">nixos iso stalled with 0 seeds, retrying in 5 min</span>
+</div>
+</div>
+
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
