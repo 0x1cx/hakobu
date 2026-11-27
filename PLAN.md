@@ -93,8 +93,8 @@ src/
 
 ### Window
 
-- `decorations: false`. The top bar is the drag region (`data-tauri-drag-region`), and its three buttons call minimize, toggle maximize, and close. The window capability file allows only those window calls plus start-dragging.
-- `transparent: true` with a native blur effect set through Tauri 2's built-in `windowEffects` (no extra crate). Try Acrylic and Mica in Milestone 1 and keep the one that looks right and does not lag while dragging or resizing. The page background is transparent; only the wallpaper layer and the tiles paint.
+- `decorations: false`. The top bar is the drag region (`data-tauri-drag-region`), and its three buttons call minimize, toggle maximize, and close. The window capability file allows only those window calls plus start-dragging, internal-toggle-maximize (double-click on the bar), and set-effects (the window effect setting).
+- `transparent: true` with a native blur effect set through Tauri 2's built-in `windowEffects` (no extra crate). Mica is the default. Settings offers Mica, Acrylic, and none: Mica only tints with the desktop wallpaper, Acrylic blurs the windows behind and may lag while dragging on some Windows builds. The page background is transparent; only the wallpaper layer and the tiles paint.
 - On a system where the effect is not available, fall back to the `scene` wallpaper so the window is never a clear hole.
 - Default size 1280x800, minimum 1000x640. The layout is flex and stretches; the left column keeps its 372px width.
 - Verify in Milestone 1 on Windows 11: edge resizing, snap by dragging to screen edges, and double-click on the bar to maximize all still work without native decorations.
@@ -200,7 +200,7 @@ MVP:
 7. Remove from TorBox, and optionally delete the local files too. Retry (reannounce) for stalled torrents.
 8. Journal panel.
 9. Stats box under the mascot.
-10. Settings: download folder (default: the OS Downloads folder), connections per file, global connection cap, wallpaper (scene, own image, or none), blur and dim, kaomoji toggle, accent color, theme, magnet handler toggle, account (signed-in state, sign in again, sign out; the key is never shown), about line.
+10. Settings: download folder (default: the OS Downloads folder), connections per file, global connection cap, wallpaper (scene, own image, or none), window effect (mica, acrylic, or none), blur and dim, startup intro toggle, kaomoji toggle, accent color, theme, magnet handler toggle, account (signed-in state, sign in again, sign out; the key is never shown), about line.
 
 Later:
 
@@ -335,6 +335,25 @@ Add, Cloud, Settings, and the first-run sign-in screen have no mockup. Design th
 - Settings: one panel per group, in the order of feature 10 in section 4.
 - Sign-in: the mascot, the `sign in with torbox` button, and a smaller "paste an API key instead" link.
 
+### Startup intro
+
+A short lockup shown once per app start, centered in the window over the wallpaper, before the tiles appear. Built with CSS transforms and opacity only. No library, no sound. All motion uses a quintic ease-out.
+
+| Time from start | What happens |
+|---|---|
+| 0 to 0.95 s | hako (idle face) fades in, scales from 0.90 to 1, and rises 8px into place. |
+| 1.08 to 1.93 s | hako slides left to make room for the name. |
+| 1.28 to about 2.1 s | The name `torbox-client` comes in one letter at a time. Each letter takes 0.34 s, starts 0.04 s after the one before, fans out from a bunched-up position to its place, and rises 6px. Letters glide; they are not typed. |
+| 1.9 to 2.3 s | A thin accent underline grows under the name, then fades. |
+| to 2.65 s | Everything holds still. hako blinks once. |
+| 2.65 to 3.25 s | The lockup fades out and rises another 8px. |
+| from 2.98 s | The tiles fade in, overlapping the end of the exit. |
+
+- Any click or key press skips straight to the tiles.
+- Skipped entirely when the Settings toggle is off or the system asks for reduced motion.
+- The window buttons and drag region work during the intro.
+- On first run the intro leads into the sign-in screen instead of the tiles.
+
 ### Animation (subtle only)
 
 - Soft hover glow, smooth progress transitions, and a gentle mascot face swap.
@@ -394,7 +413,7 @@ One `status(messageKey)` function returns the text with or without the kaomoji, 
 
 0. Repo: `git init` is done and holds this plan and the mockup. Add `.gitignore`, `README.md`, `LICENSE`, `CLAUDE.md`, and a Tauri 2 + React + TS scaffold that builds. Section 11 rules apply to every commit.
 1. Look: the Downloads screen built to match the mockup, from fixture data, in the frameless transparent window with native blur and working window buttons. A temporary switch shows the three wallpaper modes. Static designs for Add, Cloud, Settings, and sign-in. No API calls. Stop here for review of the look.
-2. API: sign-in (device flow and pasted key), queue from `mylist`, add by magnet and by .torrent, cached state, remove, retry, stats box.
+2. The startup intro first (look only, shown for review). Then API: sign-in (device flow and pasted key), queue from `mylist`, add by magnet and by .torrent, cached state, remove, retry, stats box.
 3. Downloader: first verify CDN range and connection behavior with one real file, then build ranged downloads, sidecar resume, pause, global cap, file picker, get when ready, journal, safe paths, and the three unit tests.
 4. Settings, kaomoji toggle, accent and theme, wallpaper picker, and the magnet handler.
 5. Polish: tray, notifications, and the journal saved across restarts. Then the release workflow and the pre-publish checklist in section 11.
@@ -437,7 +456,7 @@ No secrets, by construction:
 License:
 
 - PolyForm Noncommercial 1.0.0. Anyone may use, copy, change, and share the code for noncommercial purposes. Nobody may sell it or use it to make money. No warranty.
-- `LICENSE` holds the official text, fetched unchanged from `https://polyformproject.org/licenses/noncommercial/1.0.0/`, with one line above it: `Required Notice: Copyright (c) 2026 torbox-client contributors`. No personal name.
+- `LICENSE` holds the official text, fetched unchanged from `https://polyformproject.org/licenses/noncommercial/1.0.0`, with one line above it: `Required Notice: Copyright (c) 2026 torbox-client contributors`. No personal name.
 - `package.json` and `Cargo.toml` use the SPDX id `PolyForm-Noncommercial-1.0.0`.
 - The README says "source-available, free for noncommercial use" and does not call the project open source, because this license is not an OSI open-source license.
 - The bundled font keeps its own license file.
