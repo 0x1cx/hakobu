@@ -148,7 +148,7 @@ Per file:
 
 Rules:
 
-- Global connection cap (default 16) shared by all files through one semaphore. Connections per file default 8. Extra files wait their turn. This is the queue.
+- Global connection cap (default 64, the most the setting allows) shared by all files through one semaphore. Connections per file default 16, also the most allowed. There is no speed limit anywhere. Extra files wait their turn. This is the queue.
 - Pause cancels the tasks and keeps `.part` and the sidecar. Pause is local only.
 - Resume (also after app restart): read the sidecar, request a fresh link, probe again, and continue only if size and validator match. Otherwise restart the file.
 - A segment that gets 401, 403, or 410 requests a fresh link once. Other failures retry 3 times with backoff, then the file is marked failed with a retry button.
@@ -425,7 +425,7 @@ One `status(messageKey)` function returns the text with or without the kaomoji, 
 ## 9. Defaults the builder can assume
 
 - Windows 11, Tauri 2, Rust stable, Node LTS, npm.
-- Default theme: Tokyo Night as tuned in the mockup (the tokens in section 5), accent `#c4a7ff`. Connections per file: 8. Global cap: 16. Kaomoji on.
+- Default theme: Tokyo Night as tuned in the mockup (the tokens in section 5), accent `#c4a7ff`. Connections per file: 16. Global cap: 64. Kaomoji on.
 - If something is unclear, pick a sensible default, say what it was, and keep going instead of asking.
 
 ## 10. Rules for the builder

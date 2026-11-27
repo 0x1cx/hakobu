@@ -102,8 +102,8 @@ export function Settings() {
   const closeToTray = useStore((s) => s.closeToTray);
   const notifications = useStore((s) => s.notifications);
   const dl = useStore((s) => s.dl);
-  const perFile = dl?.per_file ?? 8;
-  const cap = dl?.cap ?? 16;
+  const perFile = dl?.per_file ?? 16;
+  const cap = dl?.cap ?? 64;
 
   const pickWallpaper = (w: Wallpaper) => {
     if (w === "image" && !imageUrl) return settingsCall("pick_wallpaper");

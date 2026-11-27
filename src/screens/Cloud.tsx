@@ -59,7 +59,7 @@ export function Cloud() {
               )}
               <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                 <button className={c.cached ? "btn primary" : "btn"} disabled={!c.cached} style={c.cached ? undefined : { opacity: 0.45, cursor: "default" }} onClick={() => getAll(c.id, c.name)}>get</button>
-                <button className="btn danger" onClick={() => askRemove(c.id, c.name, live, live && jobs.some((j) => j.torrent_id === c.id))}>rm</button>
+                <button className="btn danger" onClick={() => askRemove(c.id, c.name, live, live && jobs.some((j) => j.torrent_id === c.id), true)}>rm</button>
               </div>
             </div>
           ))}

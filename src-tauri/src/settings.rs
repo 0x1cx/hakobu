@@ -26,7 +26,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { download_dir: None, per_file: 8, cap: 16, look: Look::default(), magnet_handler: false, magnet_registration: None, close_to_tray: true, notifications: true }
+        Settings { download_dir: None, per_file: 16, cap: 64, look: Look::default(), magnet_handler: false, magnet_registration: None, close_to_tray: true, notifications: true }
     }
 }
 
@@ -181,7 +181,7 @@ mod tests {
         // A file from an older version, plus a field from a newer one.
         std::fs::write(&path, r#"{"per_file":4,"look":{"theme":"catppuccin-mocha","later":1},"later":{"x":true}}"#).unwrap();
         let s: Settings = load(&path);
-        assert_eq!((s.per_file, s.cap), (4, 16));
+        assert_eq!((s.per_file, s.cap), (4, 64));
         assert_eq!(s.look.theme, "catppuccin-mocha");
         assert_eq!(s.look.wallpaper, "scene");
         assert!(s.look.kaomoji && s.look.intro);

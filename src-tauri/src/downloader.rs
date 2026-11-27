@@ -36,7 +36,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { per_file: 8, min_segment: 8 << 20, backoff: Duration::from_secs(1) }
+        Config { per_file: 16, min_segment: 8 << 20, backoff: Duration::from_secs(1) }
     }
 }
 
@@ -177,6 +177,42 @@ fn with_ext(path: &Path, ext: &str) -> PathBuf {
 
 fn part_of(path: &Path) -> PathBuf {
     with_ext(path, ".part")
+}
+
+/// Marks the part file sparse. Without it NTFS fills everything below a write with zeros first: the first write
+/// of a segment far into a large file then blocks for minutes, cannot be cancelled, and keeps a paused download alive.
+#[cfg(windows)]
+fn make_sparse(file: &std::fs::File) {
+    use std::os::windows::io::AsRawHandle;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn DeviceIoControl(handle: *mut std::ffi::c_void, code: u32, input: *const std::ffi::c_void, input_len: u32, output: *mut std::ffi::c_void, output_len: u32, returned: *mut u32, overlapped: *mut std::ffi::c_void) -> i32;
+    }
+    const FSCTL_SET_SPARSE: u32 = 0x0009_00C4;
+    let mut returned = 0u32;
+    // A file system without sparse files refuses; the download still works there, with the slow first writes.
+    unsafe { DeviceIoControl(file.as_raw_handle() as _, FSCTL_SET_SPARSE, std::ptr::null(), 0, std::ptr::null_mut(), 0, &mut returned, std::ptr::null_mut()) };
+}
+
+#[cfg(not(windows))]
+fn make_sparse(_file: &std::fs::File) {}
+
+/// Free bytes on the drive holding `path`, when the system can tell.
+#[cfg(windows)]
+fn free_space(path: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetDiskFreeSpaceExW(dir: *const u16, free_to_caller: *mut u64, total: *mut u64, free: *mut u64) -> i32;
+    }
+    let dir: Vec<u16> = path.parent()?.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut free = 0u64;
+    (unsafe { GetDiskFreeSpaceExW(dir.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(free)
+}
+
+#[cfg(not(windows))]
+fn free_space(_path: &Path) -> Option<u64> {
+    None
 }
 
 fn sidecar_of(path: &Path) -> PathBuf {
@@ -704,6 +740,7 @@ impl Downloader {
         // The part path was claimed for this job in `add`, so opening it never takes another job's file.
         // It is never truncated here: a restart rewrites every byte, and `set_len` fixes the length.
         let disk = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(&part).map_err(|_| Stop::Failed("could not create the part file".into()))?;
+        make_sparse(&disk);
         let segments = match old {
             Some(s) => s.segments,
             None => {
@@ -711,6 +748,10 @@ impl Downloader {
                     self.note("warn", format!("{name} changed on the server or its part file did not match, starting it over"));
                 }
                 if probe.ranged {
+                    // A sparse file reserves nothing, so the room is checked here instead of by `set_len`.
+                    if free_space(&part).is_some_and(|free| free < size) {
+                        return Err(Stop::Failed("not enough room for the file".into()));
+                    }
                     disk.set_len(size).map_err(|_| Stop::Failed("not enough room for the file".into()))?;
                     split(size, self.per_file.load(Ordering::Relaxed) as usize, self.min_segment)
                 } else {
@@ -985,6 +1026,37 @@ pub fn size_text(bytes: u64) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    // Why part files are sparse: a write far into a big file must not wait for the gap before it to be filled with zeros.
+    #[cfg(windows)]
+    #[test]
+    fn a_write_far_into_a_big_part_file_is_quick() {
+        use std::io::{Seek, SeekFrom, Write};
+        use std::os::windows::fs::MetadataExt;
+        let dir = std::env::temp_dir().join(format!("torbox-client-test-sparse-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("big.part");
+        let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(&path).unwrap();
+        make_sparse(&f);
+        let sparse = f.metadata().unwrap().file_attributes() & 0x200 != 0;
+        let free = free_space(&path);
+        let mut took = std::time::Duration::ZERO;
+        // Only when the file really is sparse: otherwise the write below would fill gigabytes of disk.
+        if sparse {
+            f.set_len(8 << 30).unwrap();
+            let start = std::time::Instant::now();
+            f.seek(SeekFrom::Start(7 << 30)).unwrap();
+            f.write_all(b"x").unwrap();
+            f.sync_data().unwrap();
+            took = start.elapsed();
+        }
+        drop(f);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(sparse, "the temp folder's file system has no sparse files");
+        assert!(took < std::time::Duration::from_secs(5), "took {took:?}");
+        assert!(free.is_some());
+    }
+
     use std::collections::HashSet;
     use std::sync::atomic::AtomicUsize;
     use tokio::io::AsyncReadExt;

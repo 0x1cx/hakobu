@@ -44,8 +44,34 @@ const buttons = {
 
 type Props = { item: QueueItem; selected: boolean; kaomoji: boolean; live: boolean; onSelect: () => void };
 
-// Remove from TorBox, after asking. With downloads on this pc it also offers to delete those. Shared with the Cloud screen.
-export function askRemove(id: number, name: string, live: boolean, local = false) {
+// rm on a queue row with downloads on this pc removes them from the pc, and only on request from TorBox too.
+function askRemoveLocal(id: number, name: string, live: boolean) {
+  useStore.getState().set({
+    confirm: {
+      title: "remove from this pc?",
+      name,
+      text: "this stops its downloads and deletes its downloaded files on this pc. it stays on your torbox account.",
+      action: "remove",
+      check: "also remove it from my torbox account",
+      run: async (fromAccount) => {
+        if (!live) return notify("sample data: nothing was removed", "var(--yellow)");
+        await removeLocal(id, true);
+        try {
+          if (fromAccount) await call("control", { operation: "delete", id });
+          notify(fromAccount ? `removed ${name} from this pc and from torbox` : `removed ${name} from this pc`, "var(--green)");
+        } catch (e) {
+          notify(errorText(e), "var(--red)");
+        }
+        refresh();
+      },
+    },
+  });
+}
+
+// Remove from TorBox, after asking: for rows with nothing on this pc, and for the Cloud screen, where rm means the
+// account. There it also stops the downloads on this pc and offers to delete their files.
+export function askRemove(id: number, name: string, live: boolean, local = false, cloud = false) {
+  if (local && !cloud) return askRemoveLocal(id, name, live);
   useStore.getState().set({
     confirm: {
       title: "remove from torbox?",
