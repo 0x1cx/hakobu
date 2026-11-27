@@ -264,9 +264,12 @@ pub async fn get_files(app: tauri::AppHandle, state: State<'_, AppState>, torren
     let text = if bad == 1 { "torbox flagged 1 of these files as infected. download it anyway?".to_string() } else { format!("torbox flagged {bad} of these files as infected. download them anyway?") };
     let allow = bad == 0 || app.dialog().message(text).title("flagged as infected").kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom("get anyway".into(), "skip them".into())).blocking_show();
     let dir = state.download_dir();
+    // TorBox names every file "<torrent>/<file>". A torrent that is one file gets no folder of its own.
+    let single = torrent.files.len() == 1;
     state.picks.lock().unwrap().retain(|p| p.torrent_id != torrent_id);
     for f in files.into_iter().filter(|f| allow || !flagged.contains(&f.id)) {
-        let Some(path) = paths::safe_join(&dir, &f.name) else {
+        let place = if single { f.name.rsplit(['/', '\\']).next().unwrap_or(&f.name) } else { &f.name };
+        let Some(path) = paths::safe_join(&dir, place) else {
             state.dl.note("warn", format!("skipped a file in {torrent_name} whose name has nothing usable left"));
             continue;
         };

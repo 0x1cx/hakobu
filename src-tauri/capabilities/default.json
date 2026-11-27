@@ -11,7 +11,7 @@
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-set-effects",
     "core:window:allow-show",
-    "core:window:allow-set-shadow",
+    "core:window:allow-is-maximized",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

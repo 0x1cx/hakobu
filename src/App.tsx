@@ -12,7 +12,7 @@ import { Settings } from "./screens/Settings";
 import { SignIn } from "./screens/SignIn";
 import { sampleOnly, useStore } from "./store/store";
 import { addFiles, inTauri, notify, startPolling } from "./api";
-import { GROW_MS, OPEN, OPENING, setChrome, showWindow } from "./window";
+import { GROW_MS, OPENING, setChrome, showWindow, watchMaximized } from "./window";
 import { startLocal } from "./downloads";
 import type { Confirm } from "./store/store";
 
@@ -93,6 +93,11 @@ export default function App() {
     ready.then(showWindow, showWindow);
   }, [settled]);
 
+  // The page rounds its own corners, except when it fills the screen.
+  const [maximized, setMaximized] = useState(false);
+  useEffect(() => watchMaximized(setMaximized), []);
+  const radius = maximized ? 0 : 10;
+
   // First run, or a cleared key: go to sign-in. The intro plays meanwhile.
   useEffect(() => {
     if (!inTauri) return;
@@ -140,7 +145,7 @@ export default function App() {
   }, []);
 
   return (
-    <div style={{ position: "relative", height: "100%", overflow: "hidden", clipPath: closed ? OPENING : OPEN, transition: `clip-path ${GROW_MS}ms cubic-bezier(0.65, 0, 0.35, 1)` }}>
+    <div style={{ position: "relative", height: "100%", overflow: "hidden", clipPath: closed ? OPENING : `inset(0 0 round ${radius}px)`, transition: `clip-path ${GROW_MS}ms cubic-bezier(0.65, 0, 0.35, 1)` }}>
       <Wallpaper solid={!settled} />
       {intro !== "off" && <Intro />}
       <div className={ui} style={{ position: "relative", boxSizing: "border-box", height: "100%", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
