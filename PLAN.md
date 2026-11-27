@@ -23,7 +23,8 @@ Known risk of the name: TorBox's terms (section 29) keep its trade names to itse
 - Look: `design/mockup-downloads.html` is the visual source of truth for the Downloads screen. Open it in a browser. Section 5 lists its values.
 - Where the mockup and this plan differ on look, the mockup wins. Where the mockup shows something the API cannot do, this plan wins (section 5 lists those cases).
 - NOT wanted: hacker-movie look. No black background with neon green, no scanlines, no glitch effects, no matrix rain.
-- Glass is done inside the window: an opaque window, a wallpaper layer, and CSS `backdrop-filter` panels on top. No transparent window and no native Mica/Acrylic.
+- Glass has two layers. The window is transparent with native Windows blur behind it (Tauri 2 `windowEffects`). Inside it, an optional wallpaper layer, then tiles with CSS `backdrop-filter` on top.
+- The wallpaper setting has three modes: `scene` (the default drawn scene), `image` (the user's own picture), and `none`. With `none`, the blurred desktop shows through the gaps and through the tiles. With the other two, the wallpaper covers the native blur.
 - The window has no native title bar. The top bar of the app is the title bar (section 3).
 - All configuration lives in the Settings tab only. Nothing on the Downloads screen is a setting.
 - License: PolyForm Noncommercial 1.0.0 (section 11).
@@ -93,6 +94,8 @@ src/
 ### Window
 
 - `decorations: false`. The top bar is the drag region (`data-tauri-drag-region`), and its three buttons call minimize, toggle maximize, and close. The window capability file allows only those window calls plus start-dragging.
+- `transparent: true` with a native blur effect set through Tauri 2's built-in `windowEffects` (no extra crate). Try Acrylic and Mica in Milestone 1 and keep the one that looks right and does not lag while dragging or resizing. The page background is transparent; only the wallpaper layer and the tiles paint.
+- On a system where the effect is not available, fall back to the `scene` wallpaper so the window is never a clear hole.
 - Default size 1280x800, minimum 1000x640. The layout is flex and stretches; the left column keeps its 372px width.
 - Verify in Milestone 1 on Windows 11: edge resizing, snap by dragging to screen edges, and double-click on the bar to maximize all still work without native decorations.
 
@@ -174,7 +177,9 @@ File names come from torrents, so they are untrusted input. `paths.rs` must:
 
 ### Wallpaper
 
-- The default is the sunset scene from the mockup, kept as an inline SVG component. It is original to this project.
+- Three modes: `scene`, `image`, `none` (section 1). The default is `scene`.
+- `scene` is the sunset from the mockup, kept as an inline SVG component. It is original to this project.
+- `none` draws no wallpaper, so the native blur of the desktop is the background. The dim overlay still applies, so text stays readable over a bright desktop.
 - A user-chosen image is copied into the app data dir. The asset protocol scope covers only that folder.
 - CSP: `default-src 'self'`, plus the asset protocol for images. No remote content, so the font is bundled, not loaded from Google Fonts as the mockup does.
 
@@ -195,7 +200,7 @@ MVP:
 7. Remove from TorBox, and optionally delete the local files too. Retry (reannounce) for stalled torrents.
 8. Journal panel.
 9. Stats box under the mascot.
-10. Settings: download folder (default: the OS Downloads folder), connections per file, global connection cap, wallpaper, blur and dim, kaomoji toggle, accent color, theme, magnet handler toggle, account (signed-in state, sign in again, sign out; the key is never shown), about line.
+10. Settings: download folder (default: the OS Downloads folder), connections per file, global connection cap, wallpaper (scene, own image, or none), blur and dim, kaomoji toggle, accent color, theme, magnet handler toggle, account (signed-in state, sign in again, sign out; the key is never shown), about line.
 
 Later:
 
@@ -259,7 +264,7 @@ border-radius: 14px;
 box-shadow: 0 10px 30px rgba(10,10,25,.4), inset 0 1px 0 rgba(255,255,255,.07);
 ```
 
-- The blur slider in Settings changes the 20px. The dim slider changes the alpha of the overlay between wallpaper and panels (default `rgba(15,15,26,.3)`).
+- The blur slider in Settings changes the 20px. It has no effect on the native blur, whose strength Windows fixes. The dim slider changes the alpha of the overlay between wallpaper and panels (default `rgba(15,15,26,.3)`).
 - Each panel has a small tag sitting on its top border, 16px from the left: 20px tall, 6px radius, tag background, 11.5px accent text. Tags: `hako@torbox`, `files · <torrent name>`, `queue · <count>`, `journal`.
 
 ### Type
@@ -388,7 +393,7 @@ One `status(messageKey)` function returns the text with or without the kaomoji, 
 ## 8. Milestones
 
 0. Repo: `git init` is done and holds this plan and the mockup. Add `.gitignore`, `README.md`, `LICENSE`, `CLAUDE.md`, and a Tauri 2 + React + TS scaffold that builds. Section 11 rules apply to every commit.
-1. Look: the Downloads screen built to match the mockup, from fixture data, in the frameless window with working window buttons. Static designs for Add, Cloud, Settings, and sign-in. No API calls. Stop here for review of the look.
+1. Look: the Downloads screen built to match the mockup, from fixture data, in the frameless transparent window with native blur and working window buttons. A temporary switch shows the three wallpaper modes. Static designs for Add, Cloud, Settings, and sign-in. No API calls. Stop here for review of the look.
 2. API: sign-in (device flow and pasted key), queue from `mylist`, add by magnet and by .torrent, cached state, remove, retry, stats box.
 3. Downloader: first verify CDN range and connection behavior with one real file, then build ranged downloads, sidecar resume, pause, global cap, file picker, get when ready, journal, safe paths, and the three unit tests.
 4. Settings, kaomoji toggle, accent and theme, wallpaper picker, and the magnet handler.
