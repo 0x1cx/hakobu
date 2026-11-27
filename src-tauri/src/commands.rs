@@ -5,7 +5,8 @@ use crate::auth;
 use crate::downloader::{State as DlState, View};
 use crate::magnet;
 use crate::paths;
-use crate::settings::{self, Pick};
+use crate::handler;
+use crate::settings::{self, Look, Pick};
 use crate::state::{AppState, Device, Entry};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -327,13 +328,40 @@ pub struct SettingsView {
     download_dir: String,
     per_file: usize,
     cap: usize,
+    look: Look,
+    /// Full path of the copied wallpaper image, shown through the asset protocol.
+    image_path: Option<String>,
+    magnet_handler: bool,
+    /// Which native window effects this Windows version can draw.
+    mica: bool,
+    acrylic: bool,
 }
 
 fn settings_view(state: &AppState) -> SettingsView {
     // download_dir() takes the settings lock itself, so it runs before the lock below.
     let download_dir = state.download_dir().to_string_lossy().into_owned();
     let s = state.settings.lock().unwrap();
-    SettingsView { download_dir, per_file: s.per_file, cap: s.cap }
+    let image_path = s.look.image.as_ref().map(|f| state.wallpaper_dir.join(f).to_string_lossy().into_owned());
+    let (mica, acrylic) = effects_supported();
+    SettingsView { download_dir, per_file: s.per_file, cap: s.cap, look: s.look.clone(), image_path, magnet_handler: s.magnet_handler, mica, acrylic }
+}
+
+// Mica needs Windows 11 (build 22000), acrylic Windows 10 1809 (build 17763). Tauri does not
+// report a failed effect, so the build number decides.
+#[cfg(windows)]
+fn effects_supported() -> (bool, bool) {
+    let build = windows_registry::LOCAL_MACHINE
+        .open("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")
+        .and_then(|k| k.get_string("CurrentBuildNumber"))
+        .ok()
+        .and_then(|b| b.parse::<u32>().ok())
+        .unwrap_or(0);
+    (build >= 22000, build >= 17763)
+}
+
+#[cfg(not(windows))]
+fn effects_supported() -> (bool, bool) {
+    (false, false)
 }
 
 #[tauri::command]
@@ -373,4 +401,88 @@ pub async fn set_connections(state: State<'_, AppState>, per_file: usize, cap: u
         settings::save(&state.settings_file, &*s);
     }
     Ok(settings_view(&state))
+}
+
+/// Saves the look settings. The wallpaper image stays whatever pick_wallpaper copied last.
+#[tauri::command]
+pub fn set_look(state: State<'_, AppState>, look: Look) -> SettingsView {
+    {
+        let mut s = state.settings.lock().unwrap();
+        let image = s.look.image.take();
+        s.look = Look { image, blur: look.blur.min(40), dim: look.dim.min(80), ..look };
+        settings::save(&state.settings_file, &*s);
+    }
+    settings_view(&state)
+}
+
+const MAX_WALLPAPER: u64 = 64 * 1024 * 1024;
+const IMAGE_TYPES: [&str; 6] = ["png", "jpg", "jpeg", "webp", "gif", "bmp"];
+
+/// Opens the file picker for an image, copies it into the wallpaper folder of the app data dir,
+/// and makes it the wallpaper. Only that folder is in the asset protocol scope.
+#[tauri::command]
+pub async fn pick_wallpaper(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<SettingsView, ApiError> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(src) = app.dialog().file().add_filter("images", &IMAGE_TYPES).blocking_pick_file().and_then(|f| f.into_path().ok()) else {
+        return Ok(settings_view(&state));
+    };
+    let ext = src.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).filter(|e| IMAGE_TYPES.contains(&e.as_str())).ok_or(ApiError::local("LOCAL", "pick a png, jpg, webp, gif or bmp image"))?;
+    let len = std::fs::metadata(&src).map_err(|_| ApiError::local("LOCAL", "could not read that image"))?.len();
+    if len > MAX_WALLPAPER {
+        return Err(ApiError::local("LOCAL", "that image is over 64 MB"));
+    }
+    // A new name each time, so the webview does not show the old image from its cache.
+    let name = format!("wallpaper-{}.{ext}", crate::downloader::now_ms());
+    let dir = &state.wallpaper_dir;
+    std::fs::create_dir_all(dir).map_err(|_| ApiError::local("LOCAL", "could not make the wallpaper folder"))?;
+    std::fs::copy(&src, dir.join(&name)).map_err(|_| ApiError::local("LOCAL", "could not copy that image"))?;
+    let old = {
+        let mut s = state.settings.lock().unwrap();
+        let old = s.look.image.replace(name);
+        s.look.wallpaper = "image".into();
+        settings::save(&state.settings_file, &*s);
+        old
+    };
+    if let Some(old) = old {
+        let _ = std::fs::remove_file(dir.join(old));
+    }
+    Ok(settings_view(&state))
+}
+
+/// Turns the magnet: link handler on or off.
+#[tauri::command]
+pub fn set_magnet_handler(app: tauri::AppHandle, state: State<'_, AppState>, on: bool) -> Result<SettingsView, ApiError> {
+    {
+        let mut s = state.settings.lock().unwrap();
+        if on {
+            let reg = handler::turn_on(&app, s.magnet_registration.clone())?;
+            s.magnet_registration = Some(reg);
+        } else if let Some(reg) = &s.magnet_registration {
+            handler::turn_off(&app, reg)?;
+            s.magnet_registration = None;
+        }
+        s.magnet_handler = on;
+        settings::save(&state.settings_file, &*s);
+    }
+    Ok(settings_view(&state))
+}
+
+/// Opens the default apps page of Windows Settings at this app, to pick it for magnet: links.
+#[tauri::command]
+pub fn open_default_apps(app: tauri::AppHandle) -> Result<(), ApiError> {
+    let name: String = url::form_urlencoded::byte_serialize(handler::app_name(&app).as_bytes()).collect();
+    tauri_plugin_opener::open_url(format!("ms-settings:defaultapps?registeredAppUser={}", name.replace('+', "%20")), None::<&str>).map_err(|_| ApiError::local("LOCAL", "could not open windows settings"))
+}
+
+/// The magnet link the app was started with, once.
+#[tauri::command]
+pub fn take_magnet(state: State<'_, AppState>) -> Option<String> {
+    state.magnet_in.lock().unwrap().take()
+}
+
+/// A journal line for a torrent added in this session that TorBox already had cached.
+#[tauri::command]
+pub fn note_cached(state: State<'_, AppState>, name: String) {
+    let name: String = name.chars().filter(|c| !c.is_control()).take(200).collect();
+    state.dl.note("cache", format!("{name} was already cached, ready instantly"));
 }

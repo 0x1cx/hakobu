@@ -90,7 +90,7 @@ export function SignIn() {
             <div>connect your TorBox account to start</div>
             <button className="btn primary" style={big} disabled={busy} onClick={start}>sign in with torbox</button>
             <button style={link} onClick={() => { setError(""); setStep("key"); }}>paste an API key instead</button>
-            {hasKey && <button style={link} onClick={() => useStore.getState().set({ screen: "downloads" })}>back to the app</button>}
+            {hasKey !== false && <button style={link} onClick={() => useStore.getState().set({ screen: "downloads" })}>back to the app</button>}
           </>
         )}
 

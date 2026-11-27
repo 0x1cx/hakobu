@@ -4,6 +4,7 @@ import { FilesTile } from "../components/FilesTile";
 import { PromptTile } from "../components/PromptTile";
 import { QueueRow } from "../components/QueueRow";
 import { Journal } from "../components/Journal";
+import { useEffect, useState } from "react";
 import { useStore, type MascotState } from "../store/store";
 import { status, type StatusKey } from "../status";
 import { fmtSize, totalSize } from "../format";
@@ -19,13 +20,31 @@ const mascotStatus: Record<MascotState, StatusKey> = {
   sleeping: "sleeping",
 };
 
+const SLEEP_AFTER = 5 * 60 * 1000;
+// shortcut: only counted while this tile is on screen; activity on other tabs is seen once the tile is back.
+let lastBusy = Date.now();
+
+// hako falls asleep after 5 minutes with nothing saving or fetching.
+function useAsleep(busy: boolean) {
+  const [, wake] = useState(0);
+  if (busy) lastBusy = Date.now();
+  const left = lastBusy + SLEEP_AFTER - Date.now();
+  useEffect(() => {
+    if (busy || left <= 0) return;
+    const t = setTimeout(() => wake((n) => n + 1), left);
+    return () => clearTimeout(t);
+  }, [busy, left > 0]);
+  return !busy && left <= 0;
+}
+
 function MascotTile() {
   const override = useStore((s) => s.mascot);
   const kaomoji = useStore((s) => s.kaomoji);
   const { queue, cloud, plan, expires, savedToday } = useData();
   const saving = queue.filter((q) => q.state === "saving").length;
   const fetching = queue.filter((q) => q.state === "fetching").length;
-  const state: MascotState = override !== "auto" ? override : saving ? "downloading" : "idle";
+  const asleep = useAsleep(saving + fetching > 0);
+  const state: MascotState = override !== "auto" ? override : saving ? "downloading" : asleep ? "sleeping" : "idle";
   const line = status(mascotStatus[state], kaomoji, saving);
 
   const stats = [

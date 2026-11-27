@@ -6,6 +6,8 @@ export type Screen = "downloads" | "add" | "cloud" | "settings" | "signin";
 export type Wallpaper = "scene" | "image" | "none";
 export type MascotState = "idle" | "downloading" | "done" | "error" | "sleeping";
 export type NativeEffect = "mica" | "acrylic" | "none";
+export type Theme = "tokyo-night" | "catppuccin-mocha";
+export type Accent = "violet" | "pink" | "cyan" | "green";
 export type IntroPhase = "playing" | "leaving" | "off";
 /** `check` adds a checkbox to the dialog; `run` gets its value. */
 export type Confirm = { title: string; name?: string; text: string; action: string; check?: string; run: (checked: boolean) => void };
@@ -17,6 +19,15 @@ type State = {
   mascot: MascotState | "auto";
   kaomoji: boolean;
   effect: NativeEffect;
+  /** Which native effects this Windows version can draw. */
+  effects: { mica: boolean; acrylic: boolean };
+  blur: number;
+  dim: number;
+  theme: Theme;
+  accent: Accent;
+  magnetHandler: boolean;
+  /** The text in the add bar on the Downloads screen. A clicked magnet: link lands here. */
+  prompt: string;
   introOn: boolean;
   intro: IntroPhase;
   selectedId: number;
@@ -56,6 +67,13 @@ export const useStore = create<State>((set) => ({
   mascot: "auto",
   kaomoji: true,
   effect: "mica",
+  effects: { mica: true, acrylic: true },
+  blur: 20,
+  dim: 30,
+  theme: "tokyo-night",
+  accent: "violet",
+  magnetHandler: false,
+  prompt: "",
   introOn: true,
   intro: playIntro ? "playing" : "off",
   selectedId: 102,

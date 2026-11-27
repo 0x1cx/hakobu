@@ -6,7 +6,8 @@ import { status } from "../status";
 export function PromptTile() {
   const { live } = useData();
   const kaomoji = useStore((s) => s.kaomoji);
-  const [text, setText] = useState("");
+  const text = useStore((s) => s.prompt);
+  const setText = (prompt: string) => useStore.getState().set({ prompt });
   const [check, setCheck] = useState<MagnetCheck | null>(null);
   const [busy, setBusy] = useState(false);
   const magnet = text.trim();
