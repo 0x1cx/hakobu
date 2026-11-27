@@ -2,10 +2,12 @@
 
 use std::path::{Component, Path, PathBuf};
 
+/// In UTF-16 units, as NTFS counts them (255 per name), leaving room for ` (n)` and `.part.json.tmp`.
 const MAX_PART: usize = 200;
 
-const DEVICES: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+/// Windows device names. The superscript digits are the forms Windows also reserves.
+const DEVICES: &[&str] = &[
+    "CON", "PRN", "AUX", "NUL", "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM\u{b9}", "COM\u{b2}", "COM\u{b3}", "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT\u{b9}", "LPT\u{b2}", "LPT\u{b3}",
 ];
 
 /// The path for `name` under `root`, or None when nothing usable is left or the result would leave `root`.
@@ -23,6 +25,13 @@ pub fn safe_join(root: &Path, name: &str) -> Option<PathBuf> {
     inside.then_some(path)
 }
 
+/// Creates the folders for `path` and confirms that, with links followed, they are still inside
+/// `root`. The text check in `safe_join` cannot see a junction or symlink already in the folder.
+pub fn make_dirs(root: &Path, path: &Path) -> bool {
+    let Some(dir) = path.parent() else { return false };
+    std::fs::create_dir_all(dir).is_ok() && matches!((root.canonicalize(), dir.canonicalize()), (Ok(r), Ok(d)) if d.starts_with(&r))
+}
+
 fn clean(part: &str) -> Option<String> {
     if part == "." || part == ".." {
         return None;
@@ -33,8 +42,13 @@ fn clean(part: &str) -> Option<String> {
     if DEVICES.iter().any(|d| d.eq_ignore_ascii_case(stem)) {
         s.insert(0, '_');
     }
-    if s.chars().count() > MAX_PART {
-        s = s.chars().take(MAX_PART).collect::<String>().trim_end_matches(['.', ' ']).to_string();
+    if s.encode_utf16().count() > MAX_PART {
+        let mut units = 0;
+        let cut: String = s.chars().take_while(|c| {
+            units += c.len_utf16();
+            units <= MAX_PART
+        }).collect();
+        s = cut.trim_end_matches(['.', ' ']).to_string();
     }
     (!s.is_empty()).then_some(s)
 }
@@ -105,5 +119,48 @@ mod tests {
         let wide = "é".repeat(250);
         assert_eq!(rel(&wide).unwrap().chars().count(), MAX_PART);
         assert_eq!(rel(&format!("{}. .x", "a".repeat(199))).as_deref(), Some("a".repeat(199).as_str()));
+        // Characters outside the BMP take two UTF-16 units each, and are never split.
+        let emoji = rel(&"\u{1f600}".repeat(150)).unwrap();
+        assert_eq!((emoji.chars().count(), emoji.encode_utf16().count()), (100, 200));
+        let odd = rel(&format!("a{}", "\u{1f600}".repeat(150))).unwrap();
+        assert_eq!(odd.encode_utf16().count(), 199);
+    }
+
+    #[test]
+    fn more_device_names_get_a_prefix() {
+        for d in ["COM0", "lpt0.txt", "COM\u{b9}", "com\u{b2}.mkv", "LPT\u{b3}", "Lpt\u{b9}.a.b"] {
+            assert_eq!(rel(d), Some(format!("_{d}")));
+        }
+        assert_eq!(rel("COM\u{b4}").as_deref(), Some("COM\u{b4}"));
+    }
+
+    struct Temp(PathBuf);
+
+    impl Drop for Temp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn make_dirs_refuses_a_link_out_of_the_folder() {
+        let tmp = Temp(std::env::temp_dir().join(format!("torbox-client-test-link-{}", std::process::id())));
+        let (root, outside) = (tmp.0.join("root"), tmp.0.join("outside"));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        assert!(make_dirs(&root, &safe_join(&root, "a/b/f.bin").unwrap()));
+        assert!(root.join("a").join("b").is_dir());
+        let link = root.join("link");
+        // A junction needs no elevated rights on Windows; a symlink needs none elsewhere.
+        #[cfg(windows)]
+        let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&outside).output().is_ok_and(|o| o.status.success());
+        #[cfg(not(windows))]
+        let made = std::os::unix::fs::symlink(&outside, &link).is_ok();
+        if !made {
+            eprintln!("skipped the link case: could not make a junction or symlink here");
+            return;
+        }
+        assert!(!make_dirs(&root, &safe_join(&root, "link/f.bin").unwrap()));
+        assert!(!make_dirs(&root, &safe_join(&root, "link/sub/f.bin").unwrap()));
     }
 }
