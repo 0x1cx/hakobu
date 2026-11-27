@@ -1,0 +1,45 @@
+# Builds the Windows release on a version tag (v0.1.0 and so on) and attaches the setup and
+# portable exe to a draft release. Release binaries are built only here, never on a local
+# machine, because Rust binaries embed the build machine's paths.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+          cache: npm
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Tag matches the app version
+        shell: bash
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          test "${GITHUB_REF_NAME}" = "v${version}" || { echo "tag ${GITHUB_REF_NAME} does not match version ${version}"; exit 1; }
+      - run: npm ci
+      # The Rust build embeds the frontend, so it is built first.
+      - run: npm run build
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build
+        run: npx tauri build
+      - name: Draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir out
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "out/TorBox-Client_${version}_x64-setup.exe"
+          cp src-tauri/target/release/torbox-client.exe "out/TorBox-Client_${version}_x64-portable.exe"
+          gh release create "${GITHUB_REF_NAME}" out/*.exe --draft --title "TorBox Client ${version}" --notes "Unofficial client, not affiliated with TorBox. Unsigned: Windows SmartScreen warns on first start, see the README."

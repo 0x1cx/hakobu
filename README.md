@@ -4,11 +4,30 @@ Unofficial client, not affiliated with TorBox.
 
 A Windows desktop app that sends magnet links and .torrent files to [TorBox](https://torbox.app), a cloud torrent service, then downloads the finished files to your PC over fast multi-connection HTTP. TorBox does the peer-to-peer part in its cloud; this app never joins a swarm. The look is frosted glass over a drawn wallpaper, terminal styling, and a small ASCII cat called hako.
 
-Status: early. You can sign in, add magnets and .torrent files, see what TorBox is fetching and what is on your account, remove items, retry stalled ones, and download files to your PC with several connections per file, pause, resume (also after a restart), and "get when ready" for torrents TorBox is still fetching. Every setting is saved: download folder, connections, wallpaper (the drawn scene, your own image, or none), window effect, glass blur and dim, two themes with four accent colors, kaomoji and the startup intro. The app can also open `magnet:` links you click in the browser (off by default, see below). A temporary "preview" group switches between made-up sample data and your account.
+Status: early. You can sign in, add magnets and .torrent files, see what TorBox is fetching and what is on your account, remove items, retry stalled ones, and download files to your PC with several connections per file, pause, resume (also after a restart), and "get when ready" for torrents TorBox is still fetching. Every setting is saved: download folder, connections, wallpaper (the drawn scene, your own image, or none), window effect, glass blur and dim, two themes with four accent colors, kaomoji, the startup intro, closing to the tray and notifications. The app can also open `magnet:` links you click in the browser (off by default, see below). The journal keeps its last 200 lines across restarts.
+
+## Install
+
+Unofficial client, not affiliated with TorBox.
+
+Each release on the GitHub releases page has two files:
+
+- `TorBox-Client_<version>_x64-setup.exe` installs the app for your Windows user only, no admin rights needed, with a Start menu entry and an uninstaller.
+- `TorBox-Client_<version>_x64-portable.exe` is the same app as a single file you can run from any folder, without installing.
+
+The files are not code-signed, because a signing certificate costs money every year. So Windows SmartScreen warns the first time you run one ("Windows protected your PC"): choose "More info", then "Run anyway". Releases are built by GitHub Actions from the tagged source, never on a personal machine.
+
+Where things live: settings, download state, the journal and the copy of a wallpaper you pick are in `%APPDATA%\app.torboxclient.desktop`; the window's web data is in `%LOCALAPPDATA%\app.torboxclient.desktop`. Both builds share these, so switching between them keeps your settings. Your API key is only in the Windows Credential Manager, as a generic credential whose name contains `app.torboxclient.desktop`. Uninstalling or deleting the portable file leaves all of these in place: sign out first to remove the key, and turn off the magnet link switch first to give `magnet:` links back to the app that had them.
+
+Notifications need the setup build: Windows only shows them for apps with a Start menu entry, so the portable build runs without them.
+
+## Tray and notifications
+
+Closing the window while something downloads keeps the app running in the tray, and a notification says so the first time. The tray icon shows the total speed when you point at it, and its menu shows the window, pauses or resumes all downloads, or quits. With nothing downloading, closing quits. Settings can make closing always quit. A notification appears when all picked files of a torrent are saved and when a download fails, except while the app window is in front; Settings can turn them off.
 
 ## Magnet links
 
-Turn on "open magnet: links in this app" under Settings. A clicked magnet link then opens the app (or brings the running one to the front) and puts the link in the add bar; nothing is sent until you press "send to torbox". If another torrent app already handles magnet links, Windows may keep opening that one until you pick TorBox Client for "MAGNET" under Settings > Apps > Default apps (the "windows default apps" button goes there). Turning the switch off removes the app's registration and gives the links back to the app that had them before.
+Turn on "open magnet: links in this app" under Settings. A clicked magnet link then opens the app (or brings the running one to the front) and puts the link in the add bar; nothing is sent until you press "send to torbox". If another torrent app already handles magnet links, Windows may keep opening that one until you pick TorBox Client for "MAGNET" under Settings > Apps > Default apps (the "windows default apps" button goes there). Turning the switch off removes the app's registration and gives the links back to the app that had them before. If you move the portable file while the switch is on, the next start points the links at its new place. If both builds are on the PC, the links stay with the one that turned the switch on until you turn it on in the other.
 
 ## Sign in
 
@@ -29,13 +48,13 @@ Run the tests:
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Build an installer:
+Build the setup exe and the portable exe:
 
 ```
 npm run tauri build
 ```
 
-The installers land in `src-tauri/target/release/bundle/`. Builds are unsigned, so Windows SmartScreen warns the first time you run one: the app has no paid code-signing certificate yet.
+The setup exe lands in `src-tauri/target/release/bundle/nsis/`, the portable exe is `src-tauri/target/release/torbox-client.exe`. A local build contains paths from your machine, so share only the builds from the release workflow.
 
 ## Privacy
 
