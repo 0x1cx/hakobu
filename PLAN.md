@@ -93,7 +93,7 @@ src/
 
 ### Window
 
-- `decorations: false`. The top bar is the drag region (`data-tauri-drag-region`), and its three buttons call minimize, toggle maximize, and close. The window capability file allows only those window calls plus start-dragging, internal-toggle-maximize (double-click on the bar), and set-effects (the window effect setting).
+- `decorations: false`. The top bar is the drag region (`data-tauri-drag-region`), and its three buttons call minimize, toggle maximize, and close. The window capability file allows only those window calls plus start-dragging, internal-toggle-maximize (double-click on the bar), set-effects (the window effect setting), and show and set-shadow (the intro).
 - `transparent: true` with a native blur effect set through Tauri 2's built-in `windowEffects` (no extra crate). Mica is the default. Settings offers Mica, Acrylic, and none: Mica only tints with the desktop wallpaper, Acrylic blurs the windows behind and may lag while dragging on some Windows builds. The page background is transparent; only the wallpaper layer and the tiles paint.
 - On a system where the effect is not available, fall back to the `scene` wallpaper so the window is never a clear hole.
 - Default size 1280x800, minimum 1000x640. The layout is flex and stretches; the left column keeps its 372px width.
@@ -341,7 +341,7 @@ Add, Cloud, Settings, and the first-run sign-in screen have no mockup. Design th
 
 ### Startup intro
 
-A short lockup shown once per app start, before the tiles appear. During the intro the app window itself is small, about 520x320 and centered on the screen, like a splash. When the intro ends the window grows to its normal size, staying centered, and the tiles fade in. This needs the window set-size and set-position (or center) permissions. With the intro off, the window opens at its normal size. Built with CSS transforms and opacity only. No library, no sound. All motion uses a quintic ease-out.
+A short lockup shown once per app start, before the tiles appear. During the intro only a small rounded opening, about 520x320 in the middle of the window, is painted, like a splash; the rest of the window is clear. When the intro ends the opening grows to the whole window and the tiles fade in. The real window never changes size: resizing it every frame stutters, so the growth is a CSS `clip-path` transition on the page. The native blur and the window shadow cover the whole window, so both are off until the opening has finished growing. With the intro off, the window opens normally. Built with CSS transforms and opacity only. No library, no sound. All motion uses a quintic ease-out.
 
 | Time from start | What happens |
 |---|---|

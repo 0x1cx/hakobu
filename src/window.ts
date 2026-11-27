@@ -1,33 +1,19 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { invoke } from "@tauri-apps/api/core";
-import { LogicalSize } from "@tauri-apps/api/dpi";
 import { inTauri } from "./api";
+import { holdEffect } from "./look";
 
-// The intro plays in a small window that grows to the full size when it ends.
-// tauri.conf.json opens the window hidden at the small size, centered.
-const SMALL = { w: 520, h: 320 };
-export const FULL = { w: 1280, h: 800 };
-const MIN = new LogicalSize(1000, 640);
+// The window never changes size. During the intro only a small rounded opening in its middle is painted and
+// the rest is clear; the opening then grows to the whole window. Resizing the real window every frame stuttered.
+export const OPENING = "inset(calc(50% - 160px) calc(50% - 260px) round 14px)";
+export const OPEN = "inset(0 0 round 0px)";
+export const GROW_MS = 520;
 
-// Rust moves and resizes the window in one step per frame, around its center.
-const resize = (width: number, height: number, ms: number) => invoke("resize_window", { width, height, ms });
-
-/** First call at startup: show the window, small when the intro plays, full size otherwise. */
-export async function showWindow(intro: boolean) {
+/** The native blur and the shadow cover the whole window, so both stay off while only the opening shows. */
+export async function setChrome(on: boolean) {
   if (!inTauri) return;
-  if (!intro) await growWindow(0);
-  await getCurrentWindow().show();
+  await Promise.all([getCurrentWindow().setShadow(on), holdEffect(!on)]);
 }
 
-export async function shrinkWindow() {
-  if (!inTauri || (await getCurrentWindow().isMaximized())) return;
-  await getCurrentWindow().setMinSize(null);
-  await resize(SMALL.w, SMALL.h, 0);
-}
-
-export async function growWindow(ms = 520) {
-  if (!inTauri) return;
-  const win = getCurrentWindow();
-  if (!(await win.isMaximized())) await resize(FULL.w, FULL.h, ms);
-  await win.setMinSize(MIN);
+export async function showWindow() {
+  if (inTauri) await getCurrentWindow().show();
 }

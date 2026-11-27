@@ -197,7 +197,7 @@ export function Settings() {
         </Group>
         <Group tag="kaomoji">
           <Check on={kaomoji} label="kaomoji in status text" onToggle={() => set({ kaomoji: !kaomoji })} />
-          <span className="muted">e.g. <span style={{ color: "var(--pink)" }}>{sample.kao}</span> {sample.text}</span>
+          <span className="muted">e.g. <span style={{ color: "var(--accent)" }}>{sample.kao}</span> {sample.text}</span>
         </Group>
         <Group tag="about">
           <Line label="app">torbox client 0.1.0</Line>

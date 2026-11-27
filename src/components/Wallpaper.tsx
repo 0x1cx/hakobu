@@ -71,7 +71,9 @@ function Scene() {
   );
 }
 
-export function Wallpaper() {
+// `solid` paints the base color even when the desktop should show through: during the intro the native blur is off.
+// shortcut: with wallpaper "none" the base color is swapped for the blur in one step when the intro ends, add a fade if that pop bothers.
+export function Wallpaper({ solid }: { solid: boolean }) {
   const chosen = useStore((s) => s.wallpaper);
   const imageUrl = useStore((s) => s.imageUrl);
   const effect = useStore((s) => s.effect);
@@ -81,7 +83,7 @@ export function Wallpaper() {
   // With no wallpaper and no window effect the window would be a clear hole, so paint the base color.
   return (
     <>
-      {(mode !== "none" || effect === "none") && (
+      {(mode !== "none" || effect === "none" || solid) && (
         <div style={{ position: "absolute", inset: 0, background: "var(--base)" }}>
           {mode === "scene" && <Scene />}
           {mode === "image" && imageUrl && <img src={imageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}

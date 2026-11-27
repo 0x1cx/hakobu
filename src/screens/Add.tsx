@@ -89,7 +89,7 @@ export function Add() {
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
         <Tile tag="add · magnets" style={{ flex: 1, minHeight: 0, padding: "22px 14px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", gap: 10 }}>
-            <span style={{ color: "var(--pink)" }}>hako</span>
+            <span style={{ color: "var(--accent)" }}>hako</span>
             <span className="muted">~</span>
             <span style={{ color: "var(--accent)", fontWeight: 700 }}>❯</span>
             <span className="muted">one magnet link per line</span>

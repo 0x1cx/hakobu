@@ -12,7 +12,7 @@ import { Settings } from "./screens/Settings";
 import { SignIn } from "./screens/SignIn";
 import { sampleOnly, useStore } from "./store/store";
 import { addFiles, inTauri, notify, startPolling } from "./api";
-import { FULL, growWindow, showWindow, shrinkWindow } from "./window";
+import { GROW_MS, OPEN, OPENING, setChrome, showWindow } from "./window";
 import { startLocal } from "./downloads";
 import type { Confirm } from "./store/store";
 
@@ -76,26 +76,22 @@ export default function App() {
   const Screen = screens[screen];
   const ui = intro === "playing" ? "ui-wait" : intro === "leaving" ? "ui-in" : undefined;
 
-  // The intro plays in a small window; it grows to full size when the intro ends or is skipped.
-  // While the window is small or growing, the page is laid out at the full size and centered, so the
-  // growing window only uncovers it. Laying everything out again at every step is what made the growth stutter.
+  // The intro shows the page through a small opening (see window.ts). `settled` turns true once the opening
+  // has grown to the whole window; only then do the native blur and the shadow come on.
+  const closed = inTauri && intro === "playing";
+  const [settled, setSettled] = useState(!closed);
   const shown = useRef(false);
-  const small = useRef(false);
-  const [fixed, setFixed] = useState(inTauri && intro === "playing");
   useEffect(() => {
-    if (!shown.current) {
-      shown.current = true;
-      small.current = intro === "playing";
-      showWindow(small.current);
-    } else if (intro === "playing" && !small.current) {
-      small.current = true;
-      setFixed(inTauri);
-      shrinkWindow();
-    } else if (intro !== "playing" && small.current) {
-      small.current = false;
-      growWindow().then(() => setFixed(false), () => setFixed(false));
-    }
-  }, [intro]);
+    if (closed) return setSettled(false);
+    const t = setTimeout(() => setSettled(true), GROW_MS + 40);
+    return () => clearTimeout(t);
+  }, [closed]);
+  useEffect(() => {
+    const ready = setChrome(settled);
+    if (shown.current) return;
+    shown.current = true;
+    ready.then(showWindow, showWindow);
+  }, [settled]);
 
   // First run, or a cleared key: go to sign-in. The intro plays meanwhile.
   useEffect(() => {
@@ -144,8 +140,8 @@ export default function App() {
   }, []);
 
   return (
-    <div style={fixed ? { position: "absolute", left: "50%", top: "50%", width: FULL.w, height: FULL.h, transform: "translate(-50%, -50%)", overflow: "hidden" } : { position: "relative", height: "100%", overflow: "hidden" }}>
-      <Wallpaper />
+    <div style={{ position: "relative", height: "100%", overflow: "hidden", clipPath: closed ? OPENING : OPEN, transition: `clip-path ${GROW_MS}ms cubic-bezier(0.65, 0, 0.35, 1)` }}>
+      <Wallpaper solid={!settled} />
       {intro !== "off" && <Intro />}
       <div className={ui} style={{ position: "relative", boxSizing: "border-box", height: "100%", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
         <TopBar />

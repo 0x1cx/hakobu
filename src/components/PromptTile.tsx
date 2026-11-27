@@ -39,7 +39,7 @@ export function PromptTile() {
   const cached = status("cached", kaomoji);
   return (
     <div className="glass" style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "9px 10px 9px 16px" }}>
-      <span style={{ color: "var(--pink)" }}>hako</span>
+      <span style={{ color: "var(--accent)" }}>hako</span>
       <span className="muted">~</span>
       <span style={{ color: "var(--accent)", fontWeight: 700 }}>❯</span>
       <input

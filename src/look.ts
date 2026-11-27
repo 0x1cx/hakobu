@@ -49,11 +49,19 @@ export function effectWorks(effect: NativeEffect, effects: { mica: boolean; acry
   return effect !== "none" && effects[effect];
 }
 
+// While held, the effect stays off whatever the setting says: the intro paints only a small part of the window.
+let held = false;
+
 export function applyEffect(effect: NativeEffect) {
-  if (!inTauri) return;
+  if (!inTauri) return Promise.resolve();
   const win = getCurrentWindow();
-  if (!effectWorks(effect, useStore.getState().effects)) win.clearEffects();
-  else win.setEffects({ effects: [effect === "mica" ? Effect.Mica : Effect.Acrylic] });
+  if (held || !effectWorks(effect, useStore.getState().effects)) return win.clearEffects();
+  return win.setEffects({ effects: [effect === "mica" ? Effect.Mica : Effect.Acrylic] });
+}
+
+export function holdEffect(hold: boolean) {
+  held = hold;
+  return applyEffect(useStore.getState().effect);
 }
 
 function applyTheme() {
@@ -83,6 +91,7 @@ export async function loadLook() {
     try {
       const look = fromView(await invoke<SettingsView>("settings"));
       useStore.getState().set(look.introOn ? look : { ...look, intro: "off" });
+      held = useStore.getState().intro === "playing";
       applyEffect(look.effect);
     } catch {
       // Defaults stay; the app still works.

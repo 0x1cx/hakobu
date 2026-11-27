@@ -27,7 +27,7 @@ export function Cloud() {
   return (
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="glass" style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "9px 10px 9px 16px" }}>
-        <span style={{ color: "var(--pink)" }}>hako</span>
+        <span style={{ color: "var(--accent)" }}>hako</span>
         <span className="muted">~</span>
         <span style={{ color: "var(--accent)", fontWeight: 700 }}>❯</span>
         <input className="input" type="text" aria-label="Filter" placeholder="filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ flex: 1, minWidth: 0 }} />

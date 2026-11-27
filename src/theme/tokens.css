@@ -178,8 +178,8 @@ input::placeholder, textarea::placeholder {
   font-size: 10.5px;
   line-height: 1.18;
   text-align: left; /* ASCII art breaks when a centered parent centers each line on its own */
-  color: var(--pink);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--pink) 45%, transparent);
+  color: var(--accent);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
   animation: face-in 0.35s ease-out;
 }
 @keyframes face-in {

@@ -63,7 +63,7 @@ function MascotTile() {
       </div>
       <div style={{ textAlign: "center" }}>
         <span className="muted">[ {state} ] </span>
-        {line.kao && <span style={{ color: "var(--pink)" }}>{line.kao} </span>}
+        {line.kao && <span style={{ color: "var(--accent)" }}>{line.kao} </span>}
         <span>{line.text}</span>
       </div>
       <div className="dash" />

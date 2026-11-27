@@ -7,7 +7,6 @@ mod magnet;
 mod paths;
 mod settings;
 mod state;
-mod window;
 
 use api::ApiError;
 use downloader::{Config, Downloader, Event, Links, State};
@@ -135,7 +134,6 @@ pub fn run() {
             commands::add_torrent_file,
             commands::pick_torrents,
             commands::control,
-            window::resize_window,
             commands::downloads,
             commands::journal,
             commands::picks,
