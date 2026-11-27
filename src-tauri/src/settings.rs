@@ -46,7 +46,7 @@ pub struct Look {
     pub dim: u32,
     /// `tokyo-night` or `catppuccin-mocha`.
     pub theme: String,
-    /// `violet`, `pink`, `cyan` or `green`; each theme has its own shade of each.
+    /// A theme hue name (`violet`, `pink`, `cyan`, `blue`, `green`, `yellow`, `orange`, `red`), which follows the theme, or a `#rrggbb` color, which stays fixed. The UI checks it.
     pub accent: String,
     pub kaomoji: bool,
     pub intro: bool,

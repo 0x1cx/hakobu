@@ -2,22 +2,31 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, Effect } from "@tauri-apps/api/window";
 import { useStore, type Accent, type NativeEffect, type Theme, type Wallpaper } from "./store/store";
 import { errorText, inTauri, notify } from "./api";
+import { hues, themes, type Hue } from "./themes";
 
-// Both themes fill the same token names, so components only ever use var(--name).
-const themes: Record<Theme, { tokens: Record<string, string>; accents: Record<Accent, string> }> = {
-  "tokyo-night": {
-    tokens: { bg: "#1a1b26", "bg-deep": "#0f0f1a", base: "#16162e", text: "#c0caf5", muted: "#b4bce0", faint: "#565f89", "on-accent": "#1a1b26", pink: "#f7a8d0", cyan: "#7dcfff", blue: "#8fb3ff", green: "#9ece6a", yellow: "#e0af68", orange: "#ff9e64", red: "#ff8fa3", chip: "#24253a" },
-    accents: { violet: "#c4a7ff", pink: "#f7a8d0", cyan: "#7dcfff", green: "#9ece6a" },
-  },
-  "catppuccin-mocha": {
-    tokens: { bg: "#1e1e2e", "bg-deep": "#11111b", base: "#181825", text: "#cdd6f4", muted: "#bac2de", faint: "#6c7086", "on-accent": "#1e1e2e", pink: "#f5c2e7", cyan: "#89dceb", blue: "#89b4fa", green: "#a6e3a1", yellow: "#f9e2af", orange: "#fab387", red: "#f38ba8", chip: "#313244" },
-    accents: { violet: "#cba6f7", pink: "#f5c2e7", cyan: "#89dceb", green: "#a6e3a1" },
-  },
-};
+// Saved accent: a theme hue name, which follows the theme, or a "#rrggbb" color, which stays fixed.
+const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
+export const accentColor = (theme: Theme, accent: Accent) => (isHex(accent) ? accent : (themes[theme] ?? themes["tokyo-night"]).colors[accent as Hue]);
 
-export const themeNames: [Theme, string][] = [["tokyo-night", "tokyo night"], ["catppuccin-mocha", "catppuccin mocha"]];
-export const accentNames: Accent[] = ["violet", "pink", "cyan", "green"];
-export const accentColor = (theme: Theme, accent: Accent) => themes[theme].accents[accent];
+function luminance(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Text color on an accent fill: the theme's darkest tone or white, whichever contrasts more. */
+export function onAccent(accent: string, dark: string) {
+  const l = luminance(accent);
+  return (l + 0.05) / (luminance(dark) + 0.05) >= 1.05 / (l + 0.05) ? dark : "#ffffff";
+}
+
+/** What the window really shows behind the panels; mirrors the fallbacks in Wallpaper.tsx. */
+export function wallpaperMode(chosen: Wallpaper, effect: NativeEffect, effects: { mica: boolean; acrylic: boolean }) {
+  // An effect this Windows cannot draw would leave a clear hole, so the scene shows instead.
+  return chosen === "none" && effect !== "none" && !effectWorks(effect, effects) ? "scene" : chosen;
+}
 
 // Mirror of SettingsView in src-tauri/src/commands.rs.
 type Look = { wallpaper: string; image: string | null; effect: string; blur: number; dim: number; theme: string; accent: string; kaomoji: boolean; intro: boolean };
@@ -35,8 +44,8 @@ export function fromView(s: SettingsView) {
     effect: one<NativeEffect>(s.look.effect, ["mica", "acrylic", "none"], "mica"),
     blur: Math.min(40, s.look.blur),
     dim: Math.min(80, s.look.dim),
-    theme: one<Theme>(s.look.theme, ["tokyo-night", "catppuccin-mocha"], "tokyo-night"),
-    accent: one<Accent>(s.look.accent, accentNames, "violet"),
+    theme: Object.prototype.hasOwnProperty.call(themes, s.look.theme) ? s.look.theme : "tokyo-night",
+    accent: isHex(s.look.accent) ? s.look.accent.toLowerCase() : one<Hue>(s.look.accent, hues, "violet"),
     kaomoji: s.look.kaomoji,
     introOn: s.look.intro,
     magnetHandler: s.magnet_handler,
@@ -69,8 +78,11 @@ export function holdEffect(hold: boolean) {
 function applyTheme() {
   const { theme, accent, blur, dim } = useStore.getState();
   const root = document.documentElement.style;
-  for (const [k, v] of Object.entries(themes[theme].tokens)) root.setProperty(`--${k}`, v);
-  root.setProperty("--accent", accentColor(theme, accent));
+  const { colors } = themes[theme] ?? themes["tokyo-night"];
+  for (const [k, v] of Object.entries(colors)) root.setProperty(`--${k}`, v);
+  const a = accentColor(theme, accent);
+  root.setProperty("--accent", a);
+  root.setProperty("--on-accent", onAccent(a, colors["bg-deep"]));
   root.setProperty("--blur", `${blur}px`);
   root.setProperty("--dim", `color-mix(in srgb, var(--bg-deep) ${dim}%, transparent)`);
 }

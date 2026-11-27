@@ -6,8 +6,10 @@ export type Screen = "downloads" | "add" | "cloud" | "settings" | "signin";
 export type Wallpaper = "scene" | "image" | "none";
 export type MascotState = "idle" | "downloading" | "done" | "error" | "sleeping";
 export type NativeEffect = "mica" | "acrylic" | "none";
-export type Theme = "tokyo-night" | "catppuccin-mocha";
-export type Accent = "violet" | "pink" | "cyan" | "green";
+/** A key of `themes` in src/themes.ts. */
+export type Theme = string;
+/** A theme hue name such as "violet", or a "#rrggbb" color. */
+export type Accent = string;
 export type IntroPhase = "playing" | "leaving" | "off";
 /** `check` adds a checkbox to the dialog; `run` gets its value. */
 export type Confirm = { title: string; name?: string; text: string; action: string; check?: string; run: (checked: boolean) => void };
@@ -62,17 +64,15 @@ const startScreen = screens.find((s) => s === params.get("screen")) ?? "download
 export const sampleOnly = params.has("sample");
 const playIntro = !matchMedia("(prefers-reduced-motion: reduce)").matches && !params.has("screen");
 
+/** What "reset look" in Settings goes back to; the same as the Rust defaults. */
+export const lookDefaults: { wallpaper: Wallpaper; effect: NativeEffect; blur: number; dim: number; theme: Theme; accent: Accent } = { wallpaper: "scene", effect: "mica", blur: 20, dim: 30, theme: "tokyo-night", accent: "violet" };
+
 export const useStore = create<State>((set) => ({
   screen: startScreen,
-  wallpaper: "scene",
+  ...lookDefaults,
   imageUrl: "",
   kaomoji: true,
-  effect: "mica",
   effects: { mica: true, acrylic: true },
-  blur: 20,
-  dim: 30,
-  theme: "tokyo-night",
-  accent: "violet",
   magnetHandler: false,
   closeToTray: true,
   notifications: true,

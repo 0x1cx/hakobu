@@ -1,7 +1,7 @@
 const messages = {
   idle: ["( ˘ω˘ )", "waiting for magnets"],
   downloading: ["(๑>ᴗ<๑)", "nom nom, {n} files"],
-  saving: ["(๑>ᴗ<๑)", "saving to disk"],
+  saving: ["(๑>ᴗ<๑)", "downloading"],
   fetching: ["(・ω・)ゞ", "torbox is fetching"],
   cached: ["(ﾉ´ヮ´)ﾉ*:･ﾟ✧", "instant"],
   doneRow: ["(ノ◕ヮ◕)ノ*:・゚✧", "all done"],

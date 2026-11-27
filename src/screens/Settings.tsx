@@ -1,12 +1,13 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Tile } from "../components/Tile";
 import { AsciiBar } from "../components/AsciiBar";
-import { useStore, type Wallpaper } from "../store/store";
+import { lookDefaults, useStore, type Accent, type Theme, type Wallpaper } from "../store/store";
 import { status } from "../status";
 import { invoke } from "@tauri-apps/api/core";
 import { errorText, inTauri, notify } from "../api";
 import { changeDir, openDir, setConnections } from "../downloads";
-import { accentColor, accentNames, fromView, themeNames, type SettingsView } from "../look";
+import { accentColor, fromView, wallpaperMode, type SettingsView } from "../look";
+import { hues, themes } from "../themes";
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -48,25 +49,79 @@ function Choice<T extends string>({ options, value, onPick, off = [] }: { option
 }
 
 // The ASCII bar is the slider; an invisible range input on top of it takes the mouse and the arrow keys.
-function Slider({ label, value, max, unit, onChange }: { label: string; value: number; max: number; unit: string; onChange: (v: number) => void }) {
+function Slider({ label, value, min = 0, max, unit = "", off = false, onChange }: { label: string; value: number; min?: number; max: number; unit?: string; off?: boolean; onChange: (v: number) => void }) {
   return (
-    <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    <span style={{ display: "flex", alignItems: "center", gap: 8, opacity: off ? 0.45 : undefined }}>
       <span className="slider">
-        <AsciiBar pct={(value / max) * 100} color="var(--accent)" />
-        <input type="range" aria-label={label} min={0} max={max} step={1} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+        <AsciiBar pct={((value - min) / (max - min)) * 100} color="var(--accent)" />
+        <input type="range" aria-label={label} min={min} max={max} step={1} value={value} disabled={off} style={off ? { cursor: "default" } : undefined} onChange={(e) => onChange(Number(e.target.value))} />
       </span>
       <span style={{ width: 40 }}>{value}{unit}</span>
     </span>
   );
 }
 
-function Stepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (v: number) => void }) {
+// Accent swatch rows. "theme" offers the theme's own hues by name, so they follow the theme; the rest are fixed colors.
+const palettes: Record<string, string[]> = {
+  pastel: ["#c4a7ff", "#f9c6e0", "#a8e0ff", "#bfe6a8", "#f5dfa8", "#ffc9a8", "#ffb3c0", "#b3c8ff"],
+  vivid: ["#8b5cf6", "#ec4899", "#06b6d4", "#22c55e", "#eab308", "#f97316", "#ef4444", "#3b82f6"],
+  neon: ["#b026ff", "#ff2bd6", "#00f0ff", "#39ff14", "#faff00", "#ff7a00", "#ff1744", "#2979ff"],
+  mono: ["#ffffff", "#d4d4d8", "#a1a1aa", "#71717a"],
+};
+
+const swatch = (color: string, on: boolean) => ({ width: 24, height: 20, padding: 0, borderRadius: 6, border: "1px solid var(--line)", background: color, flexShrink: 0, boxShadow: on ? "0 0 0 2px var(--bg), 0 0 0 4px var(--text)" : undefined });
+
+function AccentPicker({ theme, accent, onPick }: { theme: Theme; accent: Accent; onPick: (a: Accent) => void }) {
+  const color = accentColor(theme, accent);
+  const fixed = accent.startsWith("#");
+  const [palette, setPalette] = useState(() => (fixed && Object.keys(palettes).find((p) => palettes[p].includes(accent))) || "theme");
+  const [hex, setHex] = useState(color);
+  useEffect(() => setHex(color), [color]);
+  const row: string[] = palette === "theme" ? [...hues] : palettes[palette];
+  // The custom swatch shows a picked color that is in no row, or a rainbow until there is one.
+  const custom = fixed && !Object.values(palettes).some((p) => p.includes(accent));
+  const typed = (v: string) => {
+    setHex(v);
+    const h = v.startsWith("#") ? v : `#${v}`;
+    if (/^#[0-9a-f]{6}$/i.test(h)) onPick(h.toLowerCase());
+  };
   return (
-    <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-      <button className="btn" aria-label="Less" disabled={value <= min} onClick={() => onChange(value - 1)}>-</button>
-      <span style={{ width: 28, textAlign: "center", fontWeight: 700 }}>{value}</span>
-      <button className="btn" aria-label="More" disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
-    </span>
+    <>
+      <Choice options={(["theme", ...Object.keys(palettes)]).map((p) => [p, p] as [string, string])} value={palette} onPick={setPalette} />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "4px 2px" }}>
+        {row.map((c) => (
+          <button key={c} aria-label={`accent ${c}`} aria-pressed={c === accent} title={c} onClick={() => onPick(c)} style={swatch(palette === "theme" ? accentColor(theme, c) : c, c === accent)} />
+        ))}
+        {/* A native color input laid invisibly over a swatch, like the range input over the ASCII bar. */}
+        <span className="slider" style={{ ...swatch(custom ? accent : "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)", custom), boxSizing: "border-box" }} title="any color">
+          <input type="color" aria-label="pick any accent color" value={color} onChange={(e) => onPick(e.target.value.toLowerCase())} />
+        </span>
+      </div>
+      <Line label="hex">
+        <input className="input" aria-label="accent hex color" value={hex} maxLength={7} spellCheck={false} onChange={(e) => typed(e.target.value.trim())} style={{ height: 28, width: 96 }} />
+        <span className="muted">{fixed ? "stays when the theme changes" : "follows the theme"}</span>
+      </Line>
+    </>
+  );
+}
+
+function ThemeGrid({ theme, accent, onPick }: { theme: Theme; accent: Accent; onPick: (t: Theme) => void }) {
+  return (
+    <div className="scroll" style={{ height: 264, margin: "0 -6px", padding: "4px 6px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))", gap: 8 }}>
+        {Object.entries(themes).map(([id, { name, colors: c }]) => (
+          // Each card is drawn in its own theme's colors, so the literal colors here come from the theme data.
+          <button key={id} aria-pressed={id === theme} onClick={() => onPick(id)} style={{ display: "flex", flexDirection: "column", gap: 5, padding: "8px 9px", borderRadius: 9, textAlign: "left", fontSize: 11, background: c.bg, color: c.text, border: id === theme ? "1px solid var(--accent)" : `1px solid color-mix(in srgb, ${c.text} 16%, transparent)`, boxShadow: id === theme ? "0 0 0 1px var(--accent)" : undefined }}>
+            <span className="ellipsis" style={{ width: "100%" }}><span style={{ color: accentColor(id, accent) }}>❯</span> <span style={{ color: c.muted }}>hako</span></span>
+            <span style={{ height: 4, width: "60%", borderRadius: 2, background: accentColor(id, accent) }} />
+            <span style={{ display: "flex", gap: 3 }}>
+              {(["red", "yellow", "green", "cyan", "blue", "pink"] as const).map((h) => <span key={h} style={{ width: 7, height: 7, borderRadius: 4, background: c[h] }} />)}
+            </span>
+            <span className="ellipsis" style={{ width: "100%" }}>{id === theme ? "● " : ""}{name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -102,8 +157,18 @@ export function Settings() {
   const closeToTray = useStore((s) => s.closeToTray);
   const notifications = useStore((s) => s.notifications);
   const dl = useStore((s) => s.dl);
-  const perFile = dl?.per_file ?? 16;
-  const cap = dl?.cap ?? 64;
+  // A slider drag passes many values and each set_connections call writes settings.json, so only the
+  // value it rests on is sent. Until Rust answers, the slider shows the dragged value.
+  const [draft, setDraft] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    if (!draft) return;
+    const t = setTimeout(() => setConnections(...draft).finally(() => setDraft((d) => (d === draft ? null : d))), 300);
+    return () => clearTimeout(t);
+  }, [draft]);
+  const [perFile, cap] = draft ?? [dl?.per_file ?? 16, dl?.cap ?? 64];
+  const mode = wallpaperMode(wallpaper, effect, effects);
+  // The panel blur only shows over the scene or an image; over the desktop or the plain base color it changes nothing.
+  const blurOff = mode === "none" || (mode === "image" && !imageUrl);
 
   const pickWallpaper = (w: Wallpaper) => {
     if (w === "image" && !imageUrl) return settingsCall("pick_wallpaper");
@@ -126,12 +191,42 @@ export function Settings() {
         },
       },
     });
+  const resetLook = () =>
+    set({
+      confirm: {
+        title: "reset the look?",
+        text: "theme, accent, wallpaper, window effect, blur and dim go back to the defaults. a picked image stays in the app folder.",
+        action: "reset",
+        run: () => set({ ...lookDefaults }),
+      },
+    });
   const sample = status("idle", true);
 
   return (
     <div className="scroll" style={{ flex: 1, minHeight: 0, margin: "0 -6px", padding: "10px 6px 4px" }}>
       {/* Three columns that each stack their own tiles, so a short tile leaves no hole beside a tall one. */}
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+        <div style={column}>
+        <Group tag="theme">
+          <ThemeGrid theme={theme} accent={accent} onPick={(t) => set({ theme: t })} />
+        </Group>
+        <Group tag="accent">
+          <AccentPicker theme={theme} accent={accent} onPick={(a) => set({ accent: a })} />
+        </Group>
+        <Group tag="background">
+          <Line label="wallpaper"><Choice options={[["scene", "scene"], ["image", "own image"], ["none", "none"]]} value={wallpaper} onPick={pickWallpaper} /></Line>
+          {wallpaper === "image" && <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => settingsCall("pick_wallpaper")}>pick another image</button>}
+          <Line label="effect"><Choice options={[["mica", "mica"], ["acrylic", "acrylic"], ["none", "none"]]} value={effect} off={(["mica", "acrylic"] as const).filter((e) => !effects[e])} onPick={(e) => set({ effect: e })} /></Line>
+          <span className="muted">wallpaper none shows the blurred desktop through the effect · a picked image is copied into the app folder</span>
+          <span className="muted">{effects.mica ? "acrylic blurs the windows behind and may lag while dragging" : "mica needs windows 11; without an effect the scene shows instead of a clear window"}</span>
+        </Group>
+        <Group tag="glass">
+          <Line label="blur"><Slider label="panel blur" value={blur} max={40} unit="px" off={blurOff} onChange={(v) => set({ blur: v })} /></Line>
+          <Line label="dim"><Slider label="wallpaper dim" value={dim} max={80} unit="%" onChange={(v) => set({ dim: v })} /></Line>
+          <span className="muted">{blurOff ? "blur needs the scene or an image behind the panels" : "blur is for the panels; windows fixes the strength of the native one"}</span>
+          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={resetLook}>reset look</button>
+        </Group>
+        </div>
         <div style={column}>
         <Group tag="download folder">
           <div className="ellipsis" title={dl?.download_dir}>→ {dl?.download_dir ?? "Downloads"}</div>
@@ -141,8 +236,8 @@ export function Settings() {
           </div>
         </Group>
         <Group tag="connections">
-          <Line label="per file"><Stepper value={perFile} min={1} max={16} onChange={(v) => setConnections(v, cap)} /></Line>
-          <Line label="total cap"><Stepper value={cap} min={1} max={64} onChange={(v) => setConnections(perFile, v)} /></Line>
+          <Line label="per file"><Slider label="connections per file" value={perFile} min={1} max={16} onChange={(v) => setDraft([v, cap])} /></Line>
+          <Line label="total cap"><Slider label="connections in total" value={cap} min={1} max={64} onChange={(v) => setDraft([perFile, v])} /></Line>
           <span className="muted">files past the cap wait their turn · per file applies to new downloads</span>
         </Group>
         <Group tag="magnet links">
@@ -154,40 +249,6 @@ export function Settings() {
               <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => inTauri && invoke("open_default_apps").catch((e) => notify(errorText(e), "var(--red)"))}>windows default apps</button>
             </>
           )}
-        </Group>
-        <Group tag="account">
-          <Line label="status">{signedIn ? <span style={{ color: "var(--green)" }}>● signed in</span> : <span className="muted">{signedIn === false ? "● not signed in" : "● not checked, sample data"}</span>}</Line>
-          <Line label="key"><span className="muted">kept in the windows credential store</span></Line>
-          <div style={{ display: "flex", gap: 6 }}>
-            <button className="btn" onClick={() => set({ screen: "signin" })}>sign in again</button>
-            <button className="btn danger" onClick={signOut}>sign out</button>
-          </div>
-        </Group>
-        </div>
-        <div style={column}>
-        <Group tag="wallpaper">
-          <Choice options={[["scene", "scene"], ["image", "own image"], ["none", "none"]]} value={wallpaper} onPick={pickWallpaper} />
-          {wallpaper === "image" && <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => settingsCall("pick_wallpaper")}>pick another image</button>}
-          <span className="muted">none shows the blurred desktop through the glass · a picked image is copied into the app folder</span>
-        </Group>
-        <Group tag="window effect">
-          <Choice options={[["mica", "mica"], ["acrylic", "acrylic"], ["none", "none"]]} value={effect} off={(["mica", "acrylic"] as const).filter((e) => !effects[e])} onPick={(e) => set({ effect: e })} />
-          <span className="muted">{effects.mica ? "acrylic blurs the windows behind and may lag while dragging" : "mica needs windows 11; without an effect the scene shows instead of a clear window"}</span>
-        </Group>
-        <Group tag="glass">
-          <Line label="blur"><Slider label="Panel blur" value={blur} max={40} unit="px" onChange={(v) => set({ blur: v })} /></Line>
-          <Line label="dim"><Slider label="Wallpaper dim" value={dim} max={80} unit="%" onChange={(v) => set({ dim: v })} /></Line>
-          <span className="muted">blur is for the panels; windows fixes the strength of the native one</span>
-        </Group>
-        <Group tag="accent">
-          <div style={{ display: "flex", gap: 8 }}>
-            {accentNames.map((a) => (
-              <button key={a} aria-label={`Accent ${a}`} aria-pressed={a === accent} onClick={() => set({ accent: a })} style={{ width: 40, height: 24, borderRadius: 6, background: accentColor(theme, a), border: a === accent ? "2px solid var(--text)" : "1px solid var(--line)" }} />
-            ))}
-          </div>
-        </Group>
-        <Group tag="theme">
-          <Choice options={themeNames} value={theme} onPick={(t) => set({ theme: t })} />
         </Group>
         </div>
         <div style={column}>
@@ -207,6 +268,14 @@ export function Settings() {
         <Group tag="kaomoji">
           <Check on={kaomoji} label="kaomoji in status text" onToggle={() => set({ kaomoji: !kaomoji })} />
           <span className="muted">e.g. <span style={{ color: "var(--accent)" }}>{sample.kao}</span> {sample.text}</span>
+        </Group>
+        <Group tag="account">
+          <Line label="status">{signedIn ? <span style={{ color: "var(--green)" }}>● signed in</span> : <span className="muted">{signedIn === false ? "● not signed in" : "● not checked, sample data"}</span>}</Line>
+          <Line label="key"><span className="muted">kept in the windows credential store</span></Line>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button className="btn" onClick={() => set({ screen: "signin" })}>sign in again</button>
+            <button className="btn danger" onClick={signOut}>sign out</button>
+          </div>
         </Group>
         <Group tag="about">
           <Line label="app">torbox client 0.1.1</Line>
