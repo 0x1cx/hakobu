@@ -14,8 +14,8 @@
       {
         "label": "main",
         "title": "TorBox Client",
-        "width": 560,
-        "height": 340,
+        "width": 520,
+        "height": 320,
         "center": true,
         "visible": false,
         "decorations": false,

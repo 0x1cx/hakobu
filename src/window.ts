@@ -4,7 +4,7 @@ import { inTauri } from "./api";
 
 // The intro plays in a small window that grows to the full size when it ends.
 // tauri.conf.json opens the window hidden at the small size, centered.
-const SMALL = { w: 560, h: 340 };
+const SMALL = { w: 520, h: 320 };
 const FULL = { w: 1280, h: 800 };
 const MIN = new LogicalSize(1000, 640);
 const ease = (t: number) => 1 - (1 - t) ** 5;
