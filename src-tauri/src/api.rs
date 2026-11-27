@@ -6,6 +6,7 @@
 use reqwest::{Client, RequestBuilder, header::RETRY_AFTER, multipart};
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
+use std::time::Duration;
 
 const BASE: &str = "https://api.torbox.app/v1/api";
 
@@ -124,7 +125,16 @@ struct CachedItem {
 }
 
 pub fn client() -> Client {
-    Client::builder().user_agent(concat!("TorBoxClient/", env!("CARGO_PKG_VERSION"))).build().expect("http client")
+    let builder = Client::builder()
+        .user_agent(concat!("TorBoxClient/", env!("CARGO_PKG_VERSION")))
+        // `requestdl` carries the key in its URL: a redirect must not hand it to another host, in the URL or a Referer.
+        .redirect(reqwest::redirect::Policy::none())
+        .referer(false)
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30));
+    // The tests talk to 127.0.0.1, which a system proxy must not intercept.
+    let builder = if cfg!(test) { builder.no_proxy() } else { builder };
+    builder.build().expect("http client")
 }
 
 /// Sends the request and unwraps the `{ success, error, detail, data }` envelope.
@@ -206,6 +216,18 @@ mod tests {
         let t: Torrent = serde_json::from_value(json!({ "id": 7, "name": null, "eta": null, "progress": 0.5, "files": [{ "id": 1, "name": "a/b.txt", "size": 12 }] })).unwrap();
         assert_eq!((t.id, t.name.as_str(), t.eta, t.progress, t.files[0].size), (7, "", 0.0, 0.5, 12.0));
         assert!(!t.download_finished);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn api_client_follows_no_redirect() {
+        use crate::downloader::tests::{redirect_to, sink};
+        let (other, hits) = sink().await;
+        let from = redirect_to(&format!("{other}/elsewhere")).await;
+        let err = send::<Value>(client().get(format!("{from}/torrents/requestdl")).query(&[("k", "not-a-key")])).await.unwrap_err();
+        assert_eq!(err.status, 302);
+        assert!(!err.detail.contains("127.0.0.1") && !err.detail.contains("not-a-key"), "{}", err.detail);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 0, "the request went on to another host");
     }
 
     #[test]
