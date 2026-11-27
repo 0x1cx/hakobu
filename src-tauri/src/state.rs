@@ -38,6 +38,10 @@ pub struct AppState {
     pub picks: Mutex<Vec<Pick>>,
     /// Newest first.
     pub journal: Mutex<VecDeque<Entry>>,
+    /// The copied wallpaper image lives here, the only folder the asset protocol may read.
+    pub wallpaper_dir: PathBuf,
+    /// A checked magnet link the app was started with, until the UI takes it.
+    pub magnet_in: Mutex<Option<String>>,
 }
 
 impl AppState {

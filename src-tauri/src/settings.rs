@@ -2,6 +2,7 @@
 // the key or a URL.
 
 use crate::downloader::Record;
+use crate::handler::Registration;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
 
@@ -12,11 +13,43 @@ pub struct Settings {
     pub download_dir: Option<PathBuf>,
     pub per_file: usize,
     pub cap: usize,
+    pub look: Look,
+    pub magnet_handler: bool,
+    /// Kept while the handler is on, so turning it off can put back what was there before.
+    pub magnet_registration: Option<Registration>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { download_dir: None, per_file: 8, cap: 16 }
+        Settings { download_dir: None, per_file: 8, cap: 16, look: Look::default(), magnet_handler: false, magnet_registration: None }
+    }
+}
+
+/// How the window looks. The UI owns these values and maps unknown ones to its defaults.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Look {
+    /// `scene`, `image` or `none`.
+    pub wallpaper: String,
+    /// File name of the copied image in the wallpaper folder of the app data dir.
+    pub image: Option<String>,
+    /// `mica`, `acrylic` or `none`.
+    pub effect: String,
+    /// Panel blur in px.
+    pub blur: u32,
+    /// Dim overlay strength in percent.
+    pub dim: u32,
+    /// `tokyo-night` or `catppuccin-mocha`.
+    pub theme: String,
+    /// `violet`, `pink`, `cyan` or `green`; each theme has its own shade of each.
+    pub accent: String,
+    pub kaomoji: bool,
+    pub intro: bool,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Look { wallpaper: "scene".into(), image: None, effect: "mica".into(), blur: 20, dim: 30, theme: "tokyo-night".into(), accent: "violet".into(), kaomoji: true, intro: true }
     }
 }
 
@@ -51,5 +84,58 @@ pub fn save<T: Serialize>(path: &Path, value: &T) {
         if std::fs::write(&tmp, bytes).is_ok() {
             let _ = std::fs::rename(&tmp, path);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("torbox-client-settings-{name}-{}", std::process::id())).join("settings.json")
+    }
+
+    #[test]
+    fn round_trip() {
+        let path = temp("round");
+        let mut s = Settings::default();
+        s.cap = 24;
+        s.look.theme = "catppuccin-mocha".into();
+        s.look.blur = 8;
+        s.magnet_handler = true;
+        s.magnet_registration = Some(Registration { previous: None, command: "\"app.exe\" \"%1\"".into() });
+        save(&path, &s);
+        let back: Settings = load(&path);
+        assert_eq!(back.cap, 24);
+        assert_eq!(back.look, s.look);
+        assert!(back.magnet_handler);
+        assert_eq!(back.magnet_registration, s.magnet_registration);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn missing_and_unknown_fields() {
+        let path = temp("fields");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        // A file from an older version, plus a field from a newer one.
+        std::fs::write(&path, r#"{"per_file":4,"look":{"theme":"catppuccin-mocha","later":1},"later":{"x":true}}"#).unwrap();
+        let s: Settings = load(&path);
+        assert_eq!((s.per_file, s.cap), (4, 16));
+        assert_eq!(s.look.theme, "catppuccin-mocha");
+        assert_eq!(s.look.wallpaper, "scene");
+        assert!(s.look.kaomoji && s.look.intro);
+        assert!(!s.magnet_handler);
+        assert!(s.magnet_registration.is_none());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn broken_file_gives_defaults() {
+        let path = temp("broken");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"{not json").unwrap();
+        let s: Settings = load(&path);
+        assert_eq!(s.look, Look::default());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { listen } from "@tauri-apps/api/event";
 import { Wallpaper } from "./components/Wallpaper";
 import { TopBar } from "./components/TopBar";
 import { Intro } from "./components/Intro";
@@ -10,7 +11,7 @@ import { Cloud } from "./screens/Cloud";
 import { Settings } from "./screens/Settings";
 import { SignIn } from "./screens/SignIn";
 import { sampleOnly, useStore } from "./store/store";
-import { addFiles, inTauri, startPolling } from "./api";
+import { addFiles, inTauri, notify, startPolling } from "./api";
 import { growWindow, showWindow, shrinkWindow } from "./window";
 import { startLocal } from "./downloads";
 import type { Confirm } from "./store/store";
@@ -27,7 +28,7 @@ function ConfirmDialog({ confirm }: { confirm: Confirm }) {
   const [checked, setChecked] = useState(false);
   const close = () => set({ confirm: null });
   return (
-    <div style={{ position: "absolute", inset: 0, zIndex: 20, display: "grid", placeItems: "center", background: "rgba(15, 15, 26, 0.45)" }} onClick={close}>
+    <div style={{ position: "absolute", inset: 0, zIndex: 20, display: "grid", placeItems: "center", background: "color-mix(in srgb, var(--bg-deep) 45%, transparent)" }} onClick={close}>
       <div className="glass" role="dialog" aria-label={confirm.title} style={{ width: 420, padding: "26px 22px 18px", display: "flex", flexDirection: "column", gap: 10 }} onClick={(e) => e.stopPropagation()}>
         <div className="tag">{confirm.title}</div>
         {confirm.name && <div className="ellipsis" style={{ fontWeight: 700 }}>{confirm.name}</div>}
@@ -51,7 +52,7 @@ function Notice() {
   const notice = useStore((s) => s.notice);
   if (!notice) return null;
   return (
-    <div className="glass" role="status" style={{ position: "absolute", left: "50%", bottom: 26, transform: "translateX(-50%)", zIndex: 30, maxWidth: 640, padding: "8px 14px", color: notice.color, background: "rgba(26, 27, 38, 0.9)" }}>
+    <div className="glass" role="status" style={{ position: "absolute", left: "50%", bottom: 26, transform: "translateX(-50%)", zIndex: 30, maxWidth: 640, padding: "8px 14px", color: notice.color, background: "color-mix(in srgb, var(--bg) 90%, transparent)" }}>
       {notice.text}
     </div>
   );
@@ -61,7 +62,7 @@ function DropHint() {
   const dropping = useStore((s) => s.dropping);
   if (!dropping) return null;
   return (
-    <div style={{ position: "absolute", inset: 14, zIndex: 25, display: "grid", placeItems: "center", border: "1px dashed var(--accent)", borderRadius: 14, background: "rgba(15, 15, 26, 0.55)", pointerEvents: "none" }}>
+    <div style={{ position: "absolute", inset: 14, zIndex: 25, display: "grid", placeItems: "center", border: "1px dashed var(--accent)", borderRadius: 14, background: "color-mix(in srgb, var(--bg-deep) 55%, transparent)", pointerEvents: "none" }}>
       <span style={{ color: "var(--accent)", fontWeight: 700 }}>drop .torrent files to send them to torbox</span>
     </div>
   );
@@ -107,6 +108,22 @@ export default function App() {
   useEffect(() => {
     if (source === "account" && signedIn) return startPolling();
   }, [source, signedIn]);
+
+  // A clicked magnet: link (checked in Rust) goes into the add bar. Nothing is sent until the user presses the button.
+  useEffect(() => {
+    if (!inTauri) return;
+    const take = (prompt: string | null) => {
+      if (!prompt) return;
+      const { screen, set } = useStore.getState();
+      set({ prompt, screen: screen === "signin" ? "signin" : "downloads" });
+      notify("magnet link received · press send to torbox to add it", "var(--accent)");
+    };
+    invoke<string | null>("take_magnet").then(take, () => {});
+    const off = listen<string>("magnet", (e) => take(e.payload));
+    return () => {
+      off.then((f) => f());
+    };
+  }, []);
 
   // Drag and drop anywhere: Tauri hands over file paths, Rust reads the files.
   useEffect(() => {

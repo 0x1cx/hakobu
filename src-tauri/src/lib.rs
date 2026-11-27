@@ -2,6 +2,7 @@ mod api;
 mod auth;
 mod commands;
 mod downloader;
+mod handler;
 mod magnet;
 mod paths;
 mod settings;
@@ -74,6 +75,18 @@ async fn forward(app: AppHandle, mut rx: UnboundedReceiver<Event>) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // First, so a second launch hands its arguments over and quits before anything else starts.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            if let Some(m) = handler::incoming(args) {
+                let _ = app.emit("magnet", m);
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
@@ -100,6 +113,8 @@ pub fn run() {
                 default_dir,
                 picks: Mutex::new(saved.picks),
                 journal: Mutex::new(Default::default()),
+                wallpaper_dir: app.path().app_data_dir()?.join("wallpaper"),
+                magnet_in: Mutex::new(handler::incoming(std::env::args())),
             });
             tauri::async_runtime::spawn(forward(app.handle().clone(), rx));
             Ok(())
@@ -133,6 +148,12 @@ pub fn run() {
             commands::pick_download_dir,
             commands::open_download_dir,
             commands::set_connections,
+            commands::set_look,
+            commands::pick_wallpaper,
+            commands::set_magnet_handler,
+            commands::take_magnet,
+            commands::open_default_apps,
+            commands::note_cached,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

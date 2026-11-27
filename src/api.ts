@@ -65,6 +65,17 @@ export const ready = (t: Torrent) => t.download_finished && t.download_present;
 
 // Polling: 5 s while TorBox is still fetching, else 60 s. A visible window always asks with bypass_cache,
 // because TorBox's cached list can be 10 minutes old and would miss changes made on the website.
+// A torrent added in this session that is ready the first time the list shows it came from the cache.
+const seen = new Set<number>();
+function noteCached(torrents: Torrent[]) {
+  for (const id of useStore.getState().added) {
+    const t = torrents.find((x) => x.id === id);
+    if (!t || seen.has(id)) continue;
+    seen.add(id);
+    if (t.cached || ready(t)) invoke("note_cached", { name: plain(t.name) }).catch(() => {});
+  }
+}
+
 let timer = 0;
 let active = false;
 let running = false;
@@ -86,6 +97,7 @@ async function tick() {
     const torrents = await call<Torrent[]>("list_torrents", { bypass: !document.hidden });
     useStore.getState().set({ torrents, loaded: true });
     checkPicks(torrents);
+    noteCached(torrents);
     if (torrents.some((t) => !t.download_finished) && !document.hidden) delay = 5000;
   } catch (e) {
     delay = toError(e).status === 429 ? backoffUntil - Date.now() : 30000;

@@ -1,4 +1,5 @@
 import { useStore } from "../store/store";
+import { effectWorks } from "../look";
 
 // The default scene: an original sunset over a small town. Drawn on a 1280x800 canvas and cropped to fill.
 function Scene() {
@@ -71,14 +72,17 @@ function Scene() {
 }
 
 export function Wallpaper() {
-  const mode = useStore((s) => s.wallpaper);
+  const chosen = useStore((s) => s.wallpaper);
   const imageUrl = useStore((s) => s.imageUrl);
-  // With no wallpaper and no window effect the window would be a clear hole, so paint the base color.
   const effect = useStore((s) => s.effect);
+  const effects = useStore((s) => s.effects);
+  // An effect this Windows cannot draw would leave a clear hole, so the scene shows instead.
+  const mode = chosen === "none" && effect !== "none" && !effectWorks(effect, effects) ? "scene" : chosen;
+  // With no wallpaper and no window effect the window would be a clear hole, so paint the base color.
   return (
     <>
       {(mode !== "none" || effect === "none") && (
-        <div style={{ position: "absolute", inset: 0, background: "#16162e" }}>
+        <div style={{ position: "absolute", inset: 0, background: "var(--base)" }}>
           {mode === "scene" && <Scene />}
           {mode === "image" && imageUrl && <img src={imageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
         </div>

@@ -63,7 +63,7 @@ export function Add() {
     <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 12 }}>
       <div style={{ width: 372, flexShrink: 0, display: "flex", flexDirection: "column", gap: 12 }}>
         <Tile tag=".torrent" style={{ flex: 1, minHeight: 0, padding: "22px 18px 16px", display: "flex" }}>
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, border: "1px dashed rgba(192, 202, 245, 0.28)", borderRadius: 10, background: "rgba(15, 15, 26, 0.28)", textAlign: "center" }}>
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, border: "1px dashed color-mix(in srgb, var(--text) 28%, transparent)", borderRadius: 10, background: "color-mix(in srgb, var(--bg-deep) 28%, transparent)", textAlign: "center" }}>
             <pre className="mascot" style={{ fontSize: 12.5 }}>{"         |\n         v\n.-----------------.\n|   t o r b o x   |\n'-----------------'"}</pre>
             <span>drop .torrent files here</span>
             <span className="muted">or anywhere in the window · 10 MB max</span>
