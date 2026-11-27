@@ -4,7 +4,7 @@ Unofficial client, not affiliated with TorBox.
 
 A Windows desktop app that sends magnet links and .torrent files to [TorBox](https://torbox.app), a cloud torrent service, then downloads the finished files to your PC over fast multi-connection HTTP. TorBox does the peer-to-peer part in its cloud; this app never joins a swarm. The look is frosted glass over a drawn wallpaper, terminal styling, and a small ASCII cat called hako.
 
-Status: early. You can sign in, add magnets and .torrent files, see what TorBox is fetching and what is on your account, remove items, and retry stalled ones. Downloading to your PC is not built yet. Settings switches the wallpaper, the window effect, the kaomoji and the startup intro (these are not saved yet), and a temporary "preview" group switches between made-up sample data and your account.
+Status: early. You can sign in, add magnets and .torrent files, see what TorBox is fetching and what is on your account, remove items, retry stalled ones, and download files to your PC with several connections per file, pause, resume (also after a restart), and "get when ready" for torrents TorBox is still fetching. The download folder and connection counts are saved; the wallpaper, window effect, kaomoji and startup intro switches are not saved yet, and a temporary "preview" group switches between made-up sample data and your account.
 
 ## Sign in
 
@@ -35,7 +35,7 @@ The installers land in `src-tauri/target/release/bundle/`. Builds are unsigned, 
 
 ## Privacy
 
-The app has no telemetry, analytics, crash reporting, or update checks. Settings and download state stay on your machine. Your API key is kept only in the Windows credential store. The app talks only to api.torbox.app, and sign-in opens one torbox.app page in your own browser.
+The app has no telemetry, analytics, crash reporting, or update checks. Settings and download state stay on your machine. Your API key is kept only in the Windows credential store. The app talks only to api.torbox.app and the TorBox download servers it is sent to, and sign-in opens one torbox.app page in your own browser.
 
 ## License
 

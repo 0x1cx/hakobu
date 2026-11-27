@@ -6,6 +6,13 @@ import { fmtSize, totalSize } from "../format";
 import { useState } from "react";
 import { useData } from "../api";
 import { askRemove } from "../components/QueueRow";
+import { getFiles } from "../downloads";
+
+// Get on a cloud row downloads every file of that torrent.
+function getAll(id: number, name: string) {
+  const t = useStore.getState().torrents.find((x) => x.id === id);
+  getFiles(id, name, (t?.files ?? []).map((f) => ({ id: f.id, path: f.name, size: f.size, infected: f.infected })));
+}
 
 const columns = "14px minmax(0, 1fr) 80px 96px 200px 92px";
 
@@ -13,6 +20,7 @@ export function Cloud() {
   const kaomoji = useStore((s) => s.kaomoji);
   const cached = status("cached", kaomoji);
   const { live, cloud: all } = useData();
+  const jobs = useStore((s) => s.jobs);
   const [filter, setFilter] = useState("");
   const cloud = all.filter((c) => c.name.toLowerCase().includes(filter.trim().toLowerCase()));
 
@@ -50,8 +58,8 @@ export function Cloud() {
                 </span>
               )}
               <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                <button className={c.cached ? "btn primary" : "btn"} disabled={!c.cached} style={c.cached ? undefined : { opacity: 0.45, cursor: "default" }}>get</button>
-                <button className="btn danger" onClick={() => askRemove(c.id, c.name, live)}>rm</button>
+                <button className={c.cached ? "btn primary" : "btn"} disabled={!c.cached} style={c.cached ? undefined : { opacity: 0.45, cursor: "default" }} onClick={() => getAll(c.id, c.name)}>get</button>
+                <button className="btn danger" onClick={() => askRemove(c.id, c.name, live, live && jobs.some((j) => j.torrent_id === c.id))}>rm</button>
               </div>
             </div>
           ))}

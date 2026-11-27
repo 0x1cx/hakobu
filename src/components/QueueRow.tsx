@@ -4,6 +4,7 @@ import { fmtEta, fmtSize, totalSize } from "../format";
 import type { QueueItem } from "../fixtures/fixtures";
 import { call, errorText, notify, refresh } from "../api";
 import { useStore } from "../store/store";
+import { getFiles, openDownload, pauseTorrent, removeLocal, resumeTorrent } from "../downloads";
 
 const look = {
   saving: { glyph: "↓", color: "var(--cyan)" },
@@ -17,7 +18,7 @@ const look = {
 function details(item: QueueItem, kaomoji: boolean) {
   switch (item.state) {
     case "saving":
-      return { pct: `${item.progress}%`, info: `${fmtSize(item.speed ?? 0)}/s · eta ${fmtEta(item.eta ?? 0)}`, status: status("saving", kaomoji) };
+      return { pct: `${item.progress}%`, info: item.reason ?? `${fmtSize(item.speed ?? 0)}/s · eta ${item.speed ? fmtEta(item.eta ?? 0) : "…"}`, status: status("saving", kaomoji) };
     case "paused":
       return { pct: `${item.progress}%`, info: "paused" };
     case "fetching":
@@ -28,7 +29,7 @@ function details(item: QueueItem, kaomoji: boolean) {
     case "done":
       return { pct: "100%", info: `saved ${item.savedMinutesAgo} min ago`, status: status("doneRow", kaomoji) };
     case "error":
-      return { pct: `${item.progress}%`, info: `${item.seeds} seeds · ${item.reason}`, status: status("error", kaomoji) };
+      return { pct: `${item.progress}%`, info: item.local ? item.reason : `${item.seeds} seeds · ${item.reason}`, status: status("error", kaomoji) };
   }
 }
 
@@ -43,16 +44,18 @@ const buttons = {
 
 type Props = { item: QueueItem; selected: boolean; kaomoji: boolean; live: boolean; onSelect: () => void };
 
-// Remove from TorBox, after asking. Shared with the Cloud screen.
-export function askRemove(id: number, name: string, live: boolean) {
+// Remove from TorBox, after asking. With downloads on this pc it also offers to delete those. Shared with the Cloud screen.
+export function askRemove(id: number, name: string, live: boolean, local = false) {
   useStore.getState().set({
     confirm: {
       title: "remove from torbox?",
       name,
-      text: "this deletes it from your torbox account.",
+      text: local ? "this deletes it from your torbox account and stops its downloads on this pc." : "this deletes it from your torbox account.",
       action: "remove",
-      run: async () => {
+      check: local ? "also delete the downloaded files on this pc" : undefined,
+      run: async (deleteFiles) => {
         if (!live) return notify("sample data: nothing was removed", "var(--yellow)");
+        if (local) await removeLocal(id, deleteFiles);
         try {
           await call("control", { operation: "delete", id });
           notify(`removed ${name}`, "var(--green)");
@@ -65,7 +68,10 @@ export function askRemove(id: number, name: string, live: boolean) {
   });
 }
 
-async function retry(id: number, live: boolean) {
+// Retry restarts a failed download on this pc, or asks TorBox to look for peers again.
+async function retry(item: QueueItem, live: boolean) {
+  if (item.local) return resumeTorrent(item.id);
+  const id = item.id;
   if (!live) return notify("sample data: nothing was sent", "var(--yellow)");
   try {
     await call("control", { operation: "reannounce", id });
@@ -75,6 +81,14 @@ async function retry(id: number, live: boolean) {
   }
   refresh();
 }
+
+const actions: Record<string, (item: QueueItem, live: boolean) => void> = {
+  pause: (item) => pauseTorrent(item.id),
+  resume: (item) => resumeTorrent(item.id),
+  open: (item) => openDownload(item.id),
+  retry,
+  get: (item) => getFiles(item.id, item.name, item.files.flatMap((f) => (f.id == null ? [] : [{ id: f.id, path: f.path ?? f.name, size: f.size, infected: f.infected }]))),
+};
 
 export function QueueRow({ item, selected, kaomoji, live, onSelect }: Props) {
   const { glyph, color } = look[item.state];
@@ -97,9 +111,9 @@ export function QueueRow({ item, selected, kaomoji, live, onSelect }: Props) {
       </div>
       <div style={{ display: "flex", gap: 6 }}>
         {buttons[item.state].map((b) => (
-          <button key={b} className={b === "get" ? "btn primary" : "btn"} onClick={b === "retry" ? (e) => { e.stopPropagation(); retry(item.id, live); } : undefined}>{b}</button>
+          <button key={b} className={b === "get" ? "btn primary" : "btn"} onClick={(e) => { e.stopPropagation(); actions[b](item, live); }}>{b}</button>
         ))}
-        <button className="btn danger" onClick={(e) => { e.stopPropagation(); askRemove(item.id, item.name, live); }}>rm</button>
+        <button className="btn danger" onClick={(e) => { e.stopPropagation(); askRemove(item.id, item.name, live, item.local); }}>rm</button>
       </div>
     </div>
   );

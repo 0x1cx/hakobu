@@ -1,12 +1,14 @@
 import { create } from "zustand";
 import type { Me, Torrent } from "../api";
+import type { Entry, Job, Pick, DlSettings } from "../downloads";
 
 export type Screen = "downloads" | "add" | "cloud" | "settings" | "signin";
 export type Wallpaper = "scene" | "image" | "none";
 export type MascotState = "idle" | "downloading" | "done" | "error" | "sleeping";
 export type NativeEffect = "mica" | "acrylic" | "none";
 export type IntroPhase = "playing" | "leaving" | "off";
-export type Confirm = { title: string; name?: string; text: string; action: string; run: () => void };
+/** `check` adds a checkbox to the dialog; `run` gets its value. */
+export type Confirm = { title: string; name?: string; text: string; action: string; check?: string; run: (checked: boolean) => void };
 
 type State = {
   screen: Screen;
@@ -24,6 +26,11 @@ type State = {
   torrents: Torrent[];
   me: Me | null;
   added: number[];
+  jobs: Job[];
+  today: number;
+  journal: Entry[];
+  picks: Pick[];
+  dl: DlSettings | null;
   api: { ok: boolean; detail: string } | null;
   notice: { text: string; color: string } | null;
   confirm: Confirm | null;
@@ -38,6 +45,8 @@ const params = new URLSearchParams(location.search);
 const screens: Screen[] = ["downloads", "add", "cloud", "settings", "signin"];
 const startScreen = screens.find((s) => s === params.get("screen")) ?? "downloads";
 // A ?screen= switch means a screenshot run, so the intro is skipped there too.
+// ?sample keeps the app window on the sample data and away from the stored key and the API.
+export const sampleOnly = params.has("sample");
 const playIntro = !matchMedia("(prefers-reduced-motion: reduce)").matches && !params.has("screen");
 
 export const useStore = create<State>((set) => ({
@@ -51,12 +60,17 @@ export const useStore = create<State>((set) => ({
   intro: playIntro ? "playing" : "off",
   selectedId: 102,
   // Outside the app window (a plain browser) there is no account, only the sample data.
-  source: "__TAURI_INTERNALS__" in window ? "account" : "fixtures",
+  source: "__TAURI_INTERNALS__" in window && !sampleOnly ? "account" : "fixtures",
   signedIn: null,
   loaded: false,
   torrents: [],
   me: null,
   added: [],
+  jobs: [],
+  today: 0,
+  journal: [],
+  picks: [],
+  dl: null,
   api: null,
   notice: null,
   confirm: null,

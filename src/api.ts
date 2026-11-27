@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useStore } from "./store/store";
 import * as fx from "./fixtures/fixtures";
 import type { CloudItem, QueueItem, RowState } from "./fixtures/fixtures";
+import { checkPicks, type Job } from "./downloads";
 
 export const inTauri = "__TAURI_INTERNALS__" in window;
 
@@ -60,7 +61,7 @@ export function notify(text: string, color = "var(--text)") {
   noticeTimer = window.setTimeout(() => useStore.getState().set({ notice: null }), 4500);
 }
 
-const ready = (t: Torrent) => t.download_finished && t.download_present;
+export const ready = (t: Torrent) => t.download_finished && t.download_present;
 
 // Polling (PLAN.md section 3): 5 s with bypass_cache while TorBox is still fetching, else 60 s from its cache.
 let timer = 0;
@@ -84,6 +85,7 @@ async function tick() {
   try {
     const torrents = await call<Torrent[]>("list_torrents", { bypass: busy && !document.hidden });
     useStore.getState().set({ torrents, loaded: true });
+    checkPicks(torrents);
     if (torrents.some((t) => !t.download_finished) && !document.hidden) delay = 5000;
   } catch (e) {
     delay = toError(e).status === 429 ? backoffUntil - Date.now() : 30000;
@@ -166,9 +168,37 @@ function toQueueItem(t: Torrent): QueueItem {
     seeds: t.seeds,
     eta: Math.round(t.eta),
     reason: t.download_state,
-    files: t.files.map((f) => ({ name: f.name.startsWith(prefix) ? f.name.slice(prefix.length) : f.name, size: f.size, picked: true })),
+    ready: ready(t),
+    files: t.files.map((f) => ({ id: f.id, name: f.name.startsWith(prefix) ? f.name.slice(prefix.length) : f.name, path: f.name, size: f.size, picked: true, infected: f.infected })),
   };
 }
+
+// A torrent with downloads on this pc: its row shows the local state instead of the TorBox one.
+function localRow(id: number, name: string, jobs: Job[], t?: Torrent): QueueItem {
+  const sum = (f: (j: Job) => number) => jobs.reduce((n, j) => n + f(j), 0);
+  const size = sum((j) => j.size);
+  const done = sum((j) => j.done);
+  const speed = sum((j) => j.speed);
+  const active = jobs.filter((j) => j.state === "queued" || j.state === "saving");
+  const failed = jobs.find((j) => j.state === "failed");
+  const state: RowState = active.length ? "saving" : failed ? "error" : jobs.some((j) => j.state === "paused") ? "paused" : "done";
+  const base = t ? toQueueItem(t) : { id, name, files: jobs.map((j) => ({ id: j.file_id, name: j.name, path: j.name, size: j.size, picked: true })) };
+  const doneAt = Math.max(...jobs.map((j) => j.done_at ?? 0));
+  return {
+    ...base,
+    state,
+    local: true,
+    ready: true,
+    size,
+    progress: state === "done" ? 100 : size ? Math.floor((done * 100) / size) : 0,
+    speed,
+    eta: speed > 0 ? Math.round((size - done) / speed) : 0,
+    savedMinutesAgo: Math.max(0, Math.round((Date.now() - doneAt) / 60000)),
+    reason: failed?.error ?? (active.length && active.every((j) => j.state === "queued") ? "waiting its turn" : undefined),
+  };
+}
+
+const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 
 const plans = ["free", "essential", "pro", "standard"];
 
@@ -185,11 +215,18 @@ export function useData() {
   const torrents = useStore((s) => s.torrents);
   const me = useStore((s) => s.me);
   const added = useStore((s) => s.added);
+  const jobs = useStore((s) => s.jobs);
+  const today = useStore((s) => s.today);
+  const entries = useStore((s) => s.journal);
   if (source === "fixtures") {
     return { live: false, queue: fx.queue, cloud: fx.cloud, journal: fx.journal, plan: fx.account.plan, expires: `in ${fx.account.expiresInDays} days`, savedToday: fx.account.savedToday };
   }
-  // The queue shows what TorBox is still fetching, plus what was added in this session.
-  const queue = torrents.filter((t) => !ready(t) || added.includes(t.id)).map(toQueueItem);
+  // The queue shows what TorBox is still fetching, what was added in this session, and what has downloads on this pc.
+  const local = new Map<number, Job[]>();
+  for (const j of jobs) local.set(j.torrent_id, [...(local.get(j.torrent_id) ?? []), j]);
+  const queue = torrents.flatMap((t) => (local.has(t.id) ? [localRow(t.id, t.name, local.get(t.id)!, t)] : !ready(t) || added.includes(t.id) ? [toQueueItem(t)] : []));
+  for (const [id, js] of local) if (!torrents.some((t) => t.id === id)) queue.push(localRow(id, js[0].torrent_name, js));
+  const journal = entries.map((e) => ({ time: clock(e.at), kind: e.kind, text: e.text }));
   const cloud: CloudItem[] = torrents.map((t) => ({ id: t.id, name: t.name, size: t.size, added: t.created_at.slice(0, 10), cached: ready(t), progress: ready(t) ? 100 : pct(t) }));
-  return { live: true, queue, cloud, journal: [] as typeof fx.journal, plan: me ? plans[me.plan] ?? `plan ${me.plan}` : "…", expires: me ? expiresText(me.premium_expires_at) : "…", savedToday: 0 };
+  return { live: true, queue, cloud, journal, plan: me ? plans[me.plan] ?? `plan ${me.plan}` : "…", expires: me ? expiresText(me.premium_expires_at) : "…", savedToday: today };
 }

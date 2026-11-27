@@ -190,6 +190,13 @@ pub async fn control_torrent(http: &Client, key: &str, operation: &str, torrent_
     Ok(())
 }
 
+/// A CDN link for one file. The key goes in the `token` query parameter, so this request's
+/// URL and the returned link must never be logged, stored, or sent to the UI.
+pub async fn request_dl(http: &Client, key: &str, torrent_id: i64, file_id: i64) -> Result<String, ApiError> {
+    let (t, f) = (torrent_id.to_string(), file_id.to_string());
+    send(http.get(format!("{BASE}/torrents/requestdl")).query(&[("token", key), ("torrent_id", t.as_str()), ("file_id", f.as_str())])).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
