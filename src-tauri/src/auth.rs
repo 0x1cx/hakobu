@@ -1,0 +1,72 @@
+// Key storage in the OS credential store, and the check on the sign-in page URL.
+// The key never leaves this module except into a request header.
+
+use crate::api::ApiError;
+use keyring::{Entry, Error};
+
+const SERVICE: &str = "app.torboxclient.desktop";
+const ACCOUNT: &str = "torbox-api-key";
+
+fn entry() -> Result<Entry, ApiError> {
+    Entry::new(SERVICE, ACCOUNT).map_err(store_error)
+}
+
+// keyring errors describe the store, not the secret, but keep them short anyway.
+fn store_error(e: Error) -> ApiError {
+    let what = match e {
+        Error::NoStorageAccess(_) => "the credential store refused access",
+        Error::PlatformFailure(_) => "the credential store failed",
+        Error::NoDefaultStore => "no credential store is available",
+        _ => "the credential store returned an error",
+    };
+    ApiError::local("KEY_STORE", what)
+}
+
+pub fn load() -> Result<Option<String>, ApiError> {
+    match entry()?.get_password() {
+        Ok(k) => Ok(Some(k)),
+        Err(Error::NoEntry) => Ok(None),
+        Err(e) => Err(store_error(e)),
+    }
+}
+
+/// The key for an API call, or a 401-shaped error that sends the UI to sign-in.
+pub fn require() -> Result<String, ApiError> {
+    load()?.ok_or(ApiError { code: Some("NO_KEY".into()), detail: "not signed in".into(), status: 401, retry_after: None })
+}
+
+pub fn save(key: &str) -> Result<(), ApiError> {
+    entry()?.set_password(key).map_err(store_error)
+}
+
+pub fn clear() -> Result<(), ApiError> {
+    match entry()?.delete_credential() {
+        Ok(()) | Err(Error::NoEntry) => Ok(()),
+        Err(e) => Err(store_error(e)),
+    }
+}
+
+/// Only https pages on torbox.app or its subdomains may be opened in the browser.
+pub fn is_torbox_page(url: &str) -> bool {
+    match url::Url::parse(url) {
+        Ok(u) => u.scheme() == "https" && u.host_str().is_some_and(|h| h == "torbox.app" || h.ends_with(".torbox.app")),
+        Err(_) => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_torbox_page;
+
+    #[test]
+    fn only_https_torbox_pages() {
+        assert!(is_torbox_page("https://torbox.app/oauth/device?app=TorBoxClient&code=123456"));
+        assert!(is_torbox_page("https://www.torbox.app/link"));
+        assert!(!is_torbox_page("http://torbox.app/link"));
+        assert!(!is_torbox_page("https://torbox.app.example.com/"));
+        assert!(!is_torbox_page("https://eviltorbox.app/"));
+        assert!(!is_torbox_page("https://torbox.app@example.com/"));
+        assert!(!is_torbox_page("file:///C:/x"));
+        assert!(!is_torbox_page("not a url"));
+    }
+}

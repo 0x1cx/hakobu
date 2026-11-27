@@ -3,13 +3,18 @@ import { AsciiBar } from "../components/AsciiBar";
 import { useStore } from "../store/store";
 import { status } from "../status";
 import { fmtSize, totalSize } from "../format";
-import { cloud } from "../fixtures/fixtures";
+import { useState } from "react";
+import { useData } from "../api";
+import { askRemove } from "../components/QueueRow";
 
 const columns = "14px minmax(0, 1fr) 80px 96px 200px 92px";
 
 export function Cloud() {
   const kaomoji = useStore((s) => s.kaomoji);
   const cached = status("cached", kaomoji);
+  const { live, cloud: all } = useData();
+  const [filter, setFilter] = useState("");
+  const cloud = all.filter((c) => c.name.toLowerCase().includes(filter.trim().toLowerCase()));
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -17,8 +22,8 @@ export function Cloud() {
         <span style={{ color: "var(--pink)" }}>hako</span>
         <span className="muted">~</span>
         <span style={{ color: "var(--accent)", fontWeight: 700 }}>❯</span>
-        <input className="input" type="text" aria-label="Filter" placeholder="filter by name" style={{ flex: 1, minWidth: 0 }} />
-        <span className="muted" style={{ padding: "0 6px" }}>{cloud.length} items · {fmtSize(totalSize(cloud))} on torbox</span>
+        <input className="input" type="text" aria-label="Filter" placeholder="filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+        <span className="muted" style={{ padding: "0 6px" }}>{all.length} items · {fmtSize(totalSize(all))} on torbox</span>
       </div>
       <Tile tag={`cloud · ${cloud.length}`} style={{ flex: 1, minHeight: 0, padding: "22px 14px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
         <div className="muted" style={{ display: "grid", gridTemplateColumns: columns, gap: 12, padding: "0 13px", fontSize: 12 }}>
@@ -46,10 +51,11 @@ export function Cloud() {
               )}
               <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                 <button className={c.cached ? "btn primary" : "btn"} disabled={!c.cached} style={c.cached ? undefined : { opacity: 0.45, cursor: "default" }}>get</button>
-                <button className="btn danger">rm</button>
+                <button className="btn danger" onClick={() => askRemove(c.id, c.name, live)}>rm</button>
               </div>
             </div>
           ))}
+          {!cloud.length && <span className="muted" style={{ padding: "0 4px" }}>{all.length ? "nothing matches the filter" : "nothing on torbox yet"}</span>}
         </div>
         <div className="muted" style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", fontSize: 12, padding: "0 4px" }}>
           <span>{cloud.filter((c) => c.cached).length} ready · {cloud.filter((c) => !c.cached).length} fetching</span>

@@ -10,6 +10,7 @@ export type QueueItem = {
   state: RowState;
   progress: number;
   files: TorrentFile[];
+  size?: number;
   speed?: number;
   eta?: number;
   seeds?: number;

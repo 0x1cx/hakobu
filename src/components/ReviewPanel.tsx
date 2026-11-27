@@ -53,6 +53,7 @@ export function ReviewPanel() {
         <span style={{ width: 70, color: "var(--cyan)" }}>intro</span>
         <button className="btn" style={{ height: 24, padding: "0 8px" }} onClick={() => s.set({ intro: "playing" })}>replay intro</button>
       </div>
+      <Choice label="data" options={["fixtures", "account"]} value={s.source} onPick={(v) => s.set(v === "fixtures" ? { source: v, screen: s.screen === "signin" ? "downloads" : s.screen } : { source: v, screen: s.signedIn ? s.screen : "signin" })} />
       <Choice label="screen" options={["app", "sign-in"]} value={s.screen === "signin" ? "sign-in" : "app"} onPick={(v) => s.set({ screen: v === "sign-in" ? "signin" : "downloads" })} />
       <input
         ref={file}

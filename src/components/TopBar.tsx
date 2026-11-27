@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useStore, type Screen } from "../store/store";
 import { fmtSize } from "../format";
-import { queue } from "../fixtures/fixtures";
+import { useData } from "../api";
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -22,6 +22,10 @@ const tabs: { id: Screen; icon: ReactNode }[] = [
 export function TopBar() {
   const screen = useStore((s) => s.screen);
   const set = useStore((s) => s.set);
+  const api = useStore((s) => s.api);
+  const { live, queue } = useData();
+  // Green after a call that worked, red after one that failed, with the API's detail as the tooltip.
+  const light = !live ? { color: "var(--green)", text: "api ok", title: "sample data, no calls are made" } : !api ? { color: "var(--muted)", text: "api …", title: "no call yet" } : { color: api.ok ? "var(--green)" : "var(--red)", text: api.ok ? "api ok" : "api error", title: api.detail };
   const speed = queue.filter((q) => q.state === "saving").reduce((sum, q) => sum + (q.speed ?? 0), 0);
 
   return (
@@ -50,7 +54,7 @@ export function TopBar() {
         {screen !== "signin" && (
           <>
             <span style={{ color: "var(--cyan)" }}>↓ {fmtSize(speed)}/s</span>
-            <span style={{ color: "var(--green)" }} title="last call to the TorBox API worked">● api ok</span>
+            <span style={{ color: light.color }} title={light.title}>● {light.text}</span>
           </>
         )}
         <div style={{ display: "flex", gap: 4 }}>

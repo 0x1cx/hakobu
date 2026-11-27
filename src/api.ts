@@ -1,0 +1,195 @@
+import { invoke } from "@tauri-apps/api/core";
+import { useStore } from "./store/store";
+import * as fx from "./fixtures/fixtures";
+import type { CloudItem, QueueItem, RowState } from "./fixtures/fixtures";
+
+export const inTauri = "__TAURI_INTERNALS__" in window;
+
+// Mirrors of the Rust types in src-tauri/src/api.rs and commands.rs.
+export type ApiError = { code: string | null; detail: string; status: number; retry_after: number | null };
+export type TorrentFile = { id: number; name: string; short_name: string; size: number; infected: boolean; zipped: boolean };
+export type Torrent = {
+  id: number;
+  name: string;
+  hash: string;
+  size: number;
+  progress: number;
+  download_state: string;
+  download_speed: number;
+  eta: number;
+  seeds: number;
+  peers: number;
+  cached: boolean;
+  download_finished: boolean;
+  download_present: boolean;
+  created_at: string;
+  files: TorrentFile[];
+};
+export type Me = { plan: number; premium_expires_at: string | null };
+export type MagnetCheck = { hash: string | null; name: string | null; cached: boolean };
+export type Added = { torrent_id: number | null; hash: string | null };
+export type SignInCode = { code: string; url: string; expires_in: number };
+
+function toError(e: unknown): ApiError {
+  if (e && typeof e === "object" && "detail" in e) return e as ApiError;
+  return { code: "LOCAL", detail: String(e), status: 0, retry_after: null };
+}
+
+let backoffUntil = 0;
+
+// Every API command goes through here, so the api light, 429 back-off and lost sign-in are handled once.
+export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const set = useStore.getState().set;
+  try {
+    const result = await invoke<T>(cmd, args);
+    set({ api: { ok: true, detail: "last call to the TorBox API worked" } });
+    return result;
+  } catch (e) {
+    const err = toError(e);
+    if (err.status === 429) backoffUntil = Date.now() + (err.retry_after ?? 60) * 1000;
+    if (err.status === 401) set({ signedIn: false, screen: "signin" });
+    if (err.code !== "LOCAL" && err.code !== "CANCELLED") set({ api: { ok: false, detail: err.detail } });
+    throw err;
+  }
+}
+
+let noticeTimer = 0;
+export function notify(text: string, color = "var(--text)") {
+  clearTimeout(noticeTimer);
+  useStore.getState().set({ notice: { text, color } });
+  noticeTimer = window.setTimeout(() => useStore.getState().set({ notice: null }), 4500);
+}
+
+const ready = (t: Torrent) => t.download_finished && t.download_present;
+
+// Polling (PLAN.md section 3): 5 s with bypass_cache while TorBox is still fetching, else 60 s from its cache.
+let timer = 0;
+let active = false;
+let running = false;
+let again = false;
+
+async function tick() {
+  clearTimeout(timer);
+  if (running) {
+    again = true;
+    return;
+  }
+  if (Date.now() < backoffUntil) {
+    timer = window.setTimeout(tick, backoffUntil - Date.now());
+    return;
+  }
+  running = true;
+  const busy = useStore.getState().torrents.some((t) => !t.download_finished) || !useStore.getState().loaded;
+  let delay = 60000;
+  try {
+    const torrents = await call<Torrent[]>("list_torrents", { bypass: busy && !document.hidden });
+    useStore.getState().set({ torrents, loaded: true });
+    if (torrents.some((t) => !t.download_finished) && !document.hidden) delay = 5000;
+  } catch (e) {
+    delay = toError(e).status === 429 ? backoffUntil - Date.now() : 30000;
+  }
+  running = false;
+  if (!active) return;
+  if (again && Date.now() >= backoffUntil) delay = 0;
+  again = false;
+  timer = window.setTimeout(tick, delay);
+}
+
+const onVisible = () => {
+  if (!document.hidden) refresh();
+};
+
+export function startPolling() {
+  active = true;
+  document.addEventListener("visibilitychange", onVisible);
+  tick();
+  call<Me>("me").then((me) => useStore.getState().set({ me }), () => {});
+  return () => {
+    active = false;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onVisible);
+  };
+}
+
+/** Refresh once now, e.g. right after add, delete or reannounce. */
+export function refresh() {
+  if (active) tick();
+}
+
+export async function addFiles(paths: string[]) {
+  const { seed, zip, source } = useStore.getState();
+  if (source !== "account") return notify("sample data: switch to the account in the review panel to add files", "var(--yellow)");
+  const files = paths.filter((p) => p.toLowerCase().endsWith(".torrent"));
+  if (!files.length) return notify("only .torrent files can be added", "var(--red)");
+  let sent = 0;
+  for (const path of files) {
+    try {
+      const r = await call<Added>("add_torrent_file", { path, seed, allowZip: zip });
+      markAdded(r);
+      sent++;
+    } catch (e) {
+      notify(toError(e).detail, "var(--red)");
+    }
+  }
+  if (sent) notify(sent === 1 ? "sent 1 torrent to torbox" : `sent ${sent} torrents to torbox`, "var(--green)");
+  refresh();
+}
+
+export function markAdded(r: Added) {
+  if (r.torrent_id != null) useStore.getState().set({ added: [...useStore.getState().added, r.torrent_id] });
+}
+
+export function errorText(e: unknown) {
+  return toError(e).detail;
+}
+
+// Turning API data into the shapes the existing components draw.
+
+function pct(t: Torrent) {
+  return Math.round(Math.min(100, t.progress <= 1 ? t.progress * 100 : t.progress));
+}
+
+function rowState(t: Torrent): RowState {
+  if (ready(t)) return "cached";
+  const s = t.download_state.toLowerCase();
+  return s.includes("stalled") || s.includes("error") || s === "missingfiles" ? "error" : "fetching";
+}
+
+function toQueueItem(t: Torrent): QueueItem {
+  const prefix = `${t.name}/`;
+  return {
+    id: t.id,
+    name: t.name,
+    state: rowState(t),
+    progress: ready(t) ? 100 : pct(t),
+    size: t.size,
+    seeds: t.seeds,
+    eta: Math.round(t.eta),
+    reason: t.download_state,
+    files: t.files.map((f) => ({ name: f.name.startsWith(prefix) ? f.name.slice(prefix.length) : f.name, size: f.size, picked: true })),
+  };
+}
+
+const plans = ["free", "essential", "pro", "standard"];
+
+function expiresText(at: string | null | undefined) {
+  const ms = at ? Date.parse(at) - Date.now() : NaN;
+  if (Number.isNaN(ms)) return "no premium";
+  const days = Math.ceil(ms / 86400000);
+  return days < 0 ? "expired" : days === 1 ? "in 1 day" : `in ${days} days`;
+}
+
+/** The data every screen draws: the fixtures, or the signed-in account. */
+export function useData() {
+  const source = useStore((s) => s.source);
+  const torrents = useStore((s) => s.torrents);
+  const me = useStore((s) => s.me);
+  const added = useStore((s) => s.added);
+  if (source === "fixtures") {
+    return { live: false, queue: fx.queue, cloud: fx.cloud, journal: fx.journal, plan: fx.account.plan, expires: `in ${fx.account.expiresInDays} days`, savedToday: fx.account.savedToday };
+  }
+  // The queue shows what TorBox is still fetching, plus what was added in this session.
+  const queue = torrents.filter((t) => !ready(t) || added.includes(t.id)).map(toQueueItem);
+  const cloud: CloudItem[] = torrents.map((t) => ({ id: t.id, name: t.name, size: t.size, added: t.created_at.slice(0, 10), cached: ready(t), progress: ready(t) ? 100 : pct(t) }));
+  return { live: true, queue, cloud, journal: [] as typeof fx.journal, plan: me ? plans[me.plan] ?? `plan ${me.plan}` : "…", expires: me ? expiresText(me.premium_expires_at) : "…", savedToday: 0 };
+}

@@ -3,6 +3,8 @@ import { Tile } from "../components/Tile";
 import { AsciiBar } from "../components/AsciiBar";
 import { useStore } from "../store/store";
 import { status } from "../status";
+import { invoke } from "@tauri-apps/api/core";
+import { errorText, inTauri, notify } from "../api";
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -45,6 +47,25 @@ const accents = ["#c4a7ff", "#f7a8d0", "#7dcfff", "#9ece6a"];
 export function Settings() {
   const kaomoji = useStore((s) => s.kaomoji);
   const introOn = useStore((s) => s.introOn);
+  const signedIn = useStore((s) => s.signedIn);
+  const set = useStore((s) => s.set);
+
+  const signOut = () =>
+    set({
+      confirm: {
+        title: "sign out?",
+        text: "this removes the key from this pc. the key itself keeps working until you reset it on the torbox settings page.",
+        action: "sign out",
+        run: async () => {
+          try {
+            if (inTauri) await invoke("clear_key");
+            set({ signedIn: false, screen: "signin", torrents: [], me: null, added: [], api: null, loaded: false });
+          } catch (e) {
+            notify(errorText(e), "var(--red)");
+          }
+        },
+      },
+    });
   const sample = status("idle", true);
 
   return (
@@ -100,11 +121,11 @@ export function Settings() {
           <span className="muted">takes magnet: links away from any torrent app you have installed</span>
         </Group>
         <Group tag="account">
-          <Line label="status"><span style={{ color: "var(--green)" }}>● signed in</span></Line>
+          <Line label="status">{signedIn === false ? <span className="muted">● not signed in</span> : <span style={{ color: "var(--green)" }}>● signed in</span>}</Line>
           <Line label="key"><span className="muted">kept in the windows credential store</span></Line>
           <div style={{ display: "flex", gap: 6 }}>
-            <button className="btn">sign in again</button>
-            <button className="btn danger">sign out</button>
+            <button className="btn" onClick={() => set({ screen: "signin" })}>sign in again</button>
+            <button className="btn danger" onClick={signOut}>sign out</button>
           </div>
         </Group>
         <Group tag="about">

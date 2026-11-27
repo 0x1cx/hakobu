@@ -14,6 +14,7 @@ Unofficial TorBox desktop client. `PLAN.md` is the spec; `design/mockup-download
 - `npm run tauri dev` runs the app with hot reload.
 - `npm run build` builds the frontend only (type check + Vite).
 - `cargo build --manifest-path src-tauri/Cargo.toml` builds the Rust side only.
+- `cargo test --manifest-path src-tauri/Cargo.toml` runs the Rust unit tests (magnet hash parsing, the sign-in page check, API data parsing).
 - `npm run tauri build` makes release installers.
 
 ## Layout
@@ -22,6 +23,8 @@ Unofficial TorBox desktop client. `PLAN.md` is the spec; `design/mockup-download
 - `src/components/`: Tile, TopBar, Mascot, PromptTile, QueueRow, FilesTile, Journal, AsciiBar, Wallpaper, Intro.
 - `src/components/Intro.tsx` + the `intro-*` keyframes at the end of `tokens.css`: the startup lockup (PLAN.md section 5). The store field `intro` (`playing`, `leaving`, `off`) drives it; any click or key skips it.
 - `src/screens/`: Downloads, Add, Cloud, Settings, SignIn.
+- `src-tauri/src/`: `api.rs` (TorBox client, typed models, `ApiError`), `auth.rs` (keyring storage, sign-in page check), `magnet.rs` (info hash from hex or base32), `commands.rs` (what the UI calls), `state.rs` (http client, device sign-in in progress).
+- `src/api.ts`: `call()` wraps every API command (api light, 429 back-off, 401 goes to sign-in), the polling loop, and `useData()`, which gives screens either the fixtures or the account data in the fixture shapes.
 - `src/status.ts`: `status(key, kaomoji, n)` returns `{ kao, text }`; `kao` is empty when kaomoji are off.
 - `src/format.ts`: size and eta formatting.
 - `src/fixtures/`: hand-written fake data. Free-licensed titles only, fake ids and hashes.
@@ -33,6 +36,6 @@ Unofficial TorBox desktop client. `PLAN.md` is the spec; `design/mockup-download
 - The repo will be public: no real names, emails, usernames, account ids or machine paths anywhere, including commit messages. No `author(s)` fields.
 - Commit messages are plain descriptions, with no tool or co-author trailers.
 - Single spaces in code, no column alignment padding.
-- Never log or print the API key or any URL.
+- Never log or print the API key or any URL. The key and the device code stay in Rust; no command returns them. Every reqwest error goes through `From<reqwest::Error>` in `api.rs`, which calls `.without_url()`.
 - Write all code, UI text and art here; other clients are for reading only.
 - Update this file and `README.md` when run or build commands change.

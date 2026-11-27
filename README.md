@@ -4,7 +4,11 @@ Unofficial client, not affiliated with TorBox.
 
 A Windows desktop app that sends magnet links and .torrent files to [TorBox](https://torbox.app), a cloud torrent service, then downloads the finished files to your PC over fast multi-connection HTTP. TorBox does the peer-to-peer part in its cloud; this app never joins a swarm. The look is frosted glass over a drawn wallpaper, terminal styling, and a small ASCII cat called hako.
 
-Status: early. The current build shows the interface with made-up sample data. It does not talk to TorBox yet. A temporary review panel (F2 shows or hides it) switches the wallpaper mode, the native blur effect, the mascot state and the kaomoji, and replays the startup intro.
+Status: early. You can sign in, add magnets and .torrent files, see what TorBox is fetching and what is on your account, remove items, and retry stalled ones. Downloading to your PC is not built yet. A temporary review panel (F2 shows or hides it) switches between made-up sample data and your account, the wallpaper mode, the native blur effect, the mascot state and the kaomoji, and replays the startup intro.
+
+## Sign in
+
+On first start the app asks you to connect your TorBox account. "sign in with torbox" shows a 6-digit code: open the page in your browser, log in to TorBox and enter the code. Or paste an API key from your TorBox settings. Either way the key is stored only in the Windows credential store, never in a file.
 
 ## Run from source
 
@@ -13,6 +17,12 @@ Needs Windows 11, [Node.js](https://nodejs.org) LTS with npm, [Rust](https://rus
 ```
 npm install
 npm run tauri dev
+```
+
+Run the tests:
+
+```
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 Build an installer:
@@ -25,7 +35,7 @@ The installers land in `src-tauri/target/release/bundle/`. Builds are unsigned, 
 
 ## Privacy
 
-The app has no telemetry, analytics, crash reporting, or update checks. Settings and download state stay on your machine. When sign-in is added, your API key will be kept only in the Windows credential store.
+The app has no telemetry, analytics, crash reporting, or update checks. Settings and download state stay on your machine. Your API key is kept only in the Windows credential store. The app talks only to api.torbox.app, and sign-in opens one torbox.app page in your own browser.
 
 ## License
 

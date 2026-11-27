@@ -1,9 +1,10 @@
 import { Tile } from "./Tile";
-import { journal } from "../fixtures/fixtures";
+import { useData } from "../api";
 
 const kindColor = { add: "var(--cyan)", cache: "var(--accent)", done: "var(--green)", warn: "var(--red)" };
 
 export function Journal() {
+  const { journal } = useData();
   return (
     <Tile tag="journal" style={{ flexShrink: 0, padding: "20px 16px 12px" }}>
       <div style={{ display: "grid", gridTemplateColumns: "70px 52px minmax(0, 1fr)", rowGap: 3, fontSize: 12 }}>
@@ -14,6 +15,7 @@ export function Journal() {
             <span className="ellipsis">{e.text}</span>
           </div>
         ))}
+        {!journal.length && <span className="muted" style={{ gridColumn: "1 / -1" }}>no events yet</span>}
       </div>
     </Tile>
   );
