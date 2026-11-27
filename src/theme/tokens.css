@@ -175,6 +175,7 @@ input::placeholder, textarea::placeholder {
   font-family: inherit;
   font-size: 13px;
   line-height: 1.2;
+  text-align: left; /* ASCII art breaks when a centered parent centers each line on its own */
   color: var(--pink);
   text-shadow: 0 0 14px rgba(247, 168, 208, 0.45);
   animation: face-in 0.35s ease-out;
