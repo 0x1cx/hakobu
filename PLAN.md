@@ -6,7 +6,7 @@ Hand this file to the builder and say: "Build this, start at Milestone 0."
 
 A desktop app that sends magnets and .torrent files to TorBox (a cloud torrent service), then downloads the finished files to the local PC at full speed. It is not a torrent client: TorBox does the P2P part in its cloud.
 
-The point of the project is the look: frosted glass over an anime-style wallpaper, Arch-rice terminal styling, and an ASCII mascot. It should feel like a ricey Arch desktop widget, not a hacker movie.
+The point of the project is the look: frosted glass over an anime-style wallpaper, Arch-rice terminal styling, and an ASCII mascot. It should feel like a tiled Hyprland desktop, not a hacker movie.
 
 The repo will be public and usable by anyone with a TorBox account. Section 11 is binding from the first commit, not only at publish time.
 
@@ -83,8 +83,8 @@ src-tauri/
     commands.rs #[tauri::command] functions the UI calls
     settings.rs load and save settings as JSON in the app config dir
 src/
-  components/ TopBar, Panel, Mascot, StatsBox, FilePicker, AddBar, QueueRow, Journal
-  theme/ palette tokens, fonts, glass styles
+  components/ Tile, TopBar, Mascot, PromptTile, QueueRow, FilesTile, Journal, AsciiBar
+  theme/ tokens.css, glass styles
   store/ zustand store
   assets/fonts/ bundled mono font and its license
   fixtures/ fake torrents for Milestone 1 and for screenshots
@@ -155,7 +155,7 @@ Rules:
 
 ### Journal
 
-A list of the last 200 events, kept in memory and shown newest first: time, kind (`add`, `cache`, `done`, `warn`), one line of text. It never holds a URL or the key. It is not written to disk.
+A list of the last 200 events, kept in memory and shown newest first: time, kind (`add`, `cache`, `done`, `warn`), one line of text. It never holds a URL or the key. It is kept in memory only until Milestone 5, which saves it across restarts.
 
 ### Safe paths
 
@@ -195,7 +195,7 @@ MVP:
 7. Remove from TorBox, and optionally delete the local files too. Retry (reannounce) for stalled torrents.
 8. Journal panel.
 9. Stats box under the mascot.
-10. Settings: download folder (default: the OS Downloads folder), connections per file, global connection cap, wallpaper, blur and dim, kaomoji toggle, accent color, theme, magnet handler toggle, sign out, about line.
+10. Settings: download folder (default: the OS Downloads folder), connections per file, global connection cap, wallpaper, blur and dim, kaomoji toggle, accent color, theme, magnet handler toggle, account (signed-in state, sign in again, sign out; the key is never shown), about line.
 
 Later:
 
@@ -210,31 +210,43 @@ Everything here is read off `design/mockup-downloads.html`. When in doubt, open 
 
 ### Tokens
 
-| Token | Value |
-|---|---|
-| base (behind the wallpaper) | `#16162e` |
-| glass surface | `rgba(26,27,38,.64)` |
-| row and inset | `rgba(15,15,26,.36)` |
-| input background | `rgba(15,15,26,.45)` |
-| panel tag background | `#24253a` |
-| border | `rgba(192,202,245,.16)` |
-| row border | `rgba(192,202,245,.08)` |
-| dashed divider | `rgba(192,202,245,.2)` |
-| text | `#c0caf5` |
-| muted text | `#b4bce0` |
-| empty bar cells | `#565f89` |
-| accent (default) | `#c4a7ff` |
-| text on accent | `#1a1b26` |
-| pink | `#f7a8d0` |
-| cyan | `#7dcfff` |
-| green | `#9ece6a` |
-| yellow | `#e0af68` |
-| orange | `#ff9e64` |
-| red | `#ff8fa3` |
-| blue | `#8fb3ff` |
+```css
+:root {
+  --bg: #1a1b26;
+  --bg-deep: #0f0f1a;
+  --text: #c0caf5;
+  --muted: #b4bce0;
+  --faint: #565f89; /* decoration only, e.g. empty bar blocks */
+  --accent: #c4a7ff;
+  --on-accent: #1a1b26;
+  --pink: #f7a8d0; /* mascot */
+  --cyan: #7dcfff;
+  --blue: #8fb3ff;
+  --green: #9ece6a;
+  --yellow: #e0af68;
+  --orange: #ff9e64;
+  --red: #ff8fa3;
+  --line: rgba(192, 202, 245, 0.16);
+  --line-soft: rgba(192, 202, 245, 0.08);
+  --chip: #24253a;
+  --font: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+.row {
+  background: rgba(15, 15, 26, 0.36);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+}
+.row.selected {
+  background: rgba(196, 167, 255, 0.1);
+  border-color: var(--accent);
+}
+```
 
+- Window background behind the wallpaper: `#16162e`.
+- Buttons: 28px tall, 8px radius, 1px `--line` border, transparent background, text labels. `get` and the other main actions are filled with the accent and use `--on-accent` bold text. `rm` has red text.
+- Input: background `rgba(15,15,26,.45)`, border `rgba(192,202,245,.18)`, 9px radius.
+- Dashed dividers: `rgba(192,202,245,.2)`.
 - Accent choices in Settings: `#c4a7ff`, `#f7a8d0`, `#7dcfff`, `#9ece6a`.
-- Selected row: background `rgba(196,167,255,.1)` with a 1px accent border.
 - Second theme in Settings: Catppuccin Mocha (base `#1e1e2e`, text `#cdd6f4`, mauve `#cba6f7`, pink `#f5c2e7`, blue `#89b4fa`, green `#a6e3a1`, red `#f38ba8`) mapped onto the same token names.
 
 ### Glass panel
@@ -325,7 +337,7 @@ Add, Cloud, Settings, and the first-run sign-in screen have no mockup. Design th
 
 ## 6. Mascot: hako
 
-A cat peeking out of a box. Original to this project. Do not swap it for, or restyle it after, any existing character or brand figure.
+A cat peeking out of a box labeled `t o r b o x`. She is original to this project. Do not swap her for, or restyle her after, any existing character or brand figure.
 
 Base frame (the idle state):
 
@@ -380,12 +392,12 @@ One `status(messageKey)` function returns the text with or without the kaomoji, 
 2. API: sign-in (device flow and pasted key), queue from `mylist`, add by magnet and by .torrent, cached state, remove, retry, stats box.
 3. Downloader: first verify CDN range and connection behavior with one real file, then build ranged downloads, sidecar resume, pause, global cap, file picker, get when ready, journal, safe paths, and the three unit tests.
 4. Settings, kaomoji toggle, accent and theme, wallpaper picker, and the magnet handler.
-5. Polish: tray and notifications. Then the release workflow and the pre-publish checklist in section 11.
+5. Polish: tray, notifications, and the journal saved across restarts. Then the release workflow and the pre-publish checklist in section 11.
 
 ## 9. Defaults the builder can assume
 
 - Windows 11, Tauri 2, Rust stable, Node LTS, npm.
-- Default theme: the mockup's tokens with accent `#c4a7ff`. Connections per file: 8. Global cap: 16. Kaomoji on.
+- Default theme: Tokyo Night as tuned in the mockup (the tokens in section 5), accent `#c4a7ff`. Connections per file: 8. Global cap: 16. Kaomoji on.
 - If something is unclear, pick a sensible default, say what it was, and keep going instead of asking.
 
 ## 10. Rules for the builder
