@@ -99,6 +99,9 @@ async function tick() {
     checkPicks(torrents);
     noteCached(torrents);
     if (torrents.some((t) => !t.download_finished) && !document.hidden) delay = 5000;
+    // TorBox can take a few seconds to list a torrent it was just sent. Without this the next look would be a minute away.
+    const missing = useStore.getState().added.some((id) => !torrents.some((t) => t.id === id));
+    if (missing && Date.now() < expectUntil) delay = 2000;
   } catch (e) {
     delay = toError(e).status === 429 ? backoffUntil - Date.now() : 30000;
   }
@@ -151,8 +154,13 @@ export async function addFiles(paths: string[]) {
   refresh();
 }
 
+// How long the list is checked every 2 s for a torrent that was just sent.
+let expectUntil = 0;
+
 export function markAdded(r: Added) {
-  if (r.torrent_id != null) useStore.getState().set({ added: [...useStore.getState().added, r.torrent_id] });
+  if (r.torrent_id == null) return;
+  expectUntil = Date.now() + 120000;
+  useStore.getState().set({ added: [...useStore.getState().added, r.torrent_id] });
 }
 
 export function errorText(e: unknown) {
