@@ -134,7 +134,7 @@ export function refresh() {
 
 export async function addFiles(paths: string[]) {
   const { seed, zip, source } = useStore.getState();
-  if (source !== "account") return notify("sample data: switch to the account under settings · preview to add files", "var(--yellow)");
+  if (source !== "account") return notify("sample data: sign in under settings · account to add files", "var(--yellow)");
   const files = paths.filter((p) => p.toLowerCase().endsWith(".torrent"));
   if (!files.length) return notify("only .torrent files can be added", "var(--red)");
   let sent = 0;

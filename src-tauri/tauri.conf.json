@@ -35,10 +35,15 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
     "shortDescription": "Unofficial TorBox client, not affiliated with TorBox",
     "longDescription": "Unofficial desktop client for TorBox, not affiliated with TorBox.",
     "license": "PolyForm-Noncommercial-1.0.0",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

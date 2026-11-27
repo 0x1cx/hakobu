@@ -145,6 +145,36 @@ mod reg {
     }
 }
 
+/// The exe in an open command written as `"<exe>" "%1"`.
+fn exe_of(command: &str) -> Option<&str> {
+    command.strip_prefix('"')?.split('"').next().filter(|e| !e.is_empty())
+}
+
+/// At start, while the switch is on: if the exe the registration points at is gone (a portable
+/// file that was moved or deleted), points it at this exe instead. A registration whose exe still
+/// exists, such as the setup build's next to a portable one, is left alone, and so is the
+/// magnet key once another app has taken it; then only the app's own default-apps entry moves.
+#[cfg(windows)]
+pub fn refresh(app: &tauri::AppHandle, old: &Registration) -> Option<Registration> {
+    let exe = exe_of(&old.command)?;
+    let here = std::env::current_exe().ok()?;
+    if std::path::Path::new(exe).exists() {
+        return None;
+    }
+    if reg::read().and_then(|v| v.command).as_deref() == Some(old.command.as_str()) {
+        return turn_on(app, Some(old.clone())).ok();
+    }
+    let here = here.to_string_lossy();
+    let command = format!("\"{here}\" \"%1\"");
+    reg::add_capabilities(&app_name(app), &command, &format!("{here},0")).ok()?;
+    Some(Registration { previous: old.previous.clone(), command })
+}
+
+#[cfg(not(windows))]
+pub fn refresh(_app: &tauri::AppHandle, _old: &Registration) -> Option<Registration> {
+    None
+}
+
 /// Registers the app for magnet: links and returns what to keep for turning it off later.
 #[cfg(windows)]
 pub fn turn_on(app: &tauri::AppHandle, old: Option<Registration>) -> Result<Registration, ApiError> {
@@ -226,6 +256,13 @@ mod tests {
         // Another app took over since: that one is the handler to give back.
         let third = values("third.exe %1");
         assert_eq!(previous(Some(third.clone()), Some(old)), Some(third));
+    }
+
+    #[test]
+    fn exe_from_the_open_command() {
+        assert_eq!(exe_of("\"C:\\Apps\\TorBox Client.exe\" \"%1\""), Some("C:\\Apps\\TorBox Client.exe"));
+        assert_eq!(exe_of("other.exe %1"), None);
+        assert_eq!(exe_of("\"\" \"%1\""), None);
     }
 
     #[test]

@@ -38,13 +38,12 @@ function useAsleep(busy: boolean) {
 }
 
 function MascotTile() {
-  const override = useStore((s) => s.mascot);
   const kaomoji = useStore((s) => s.kaomoji);
   const { queue, cloud, plan, expires, savedToday } = useData();
   const saving = queue.filter((q) => q.state === "saving").length;
   const fetching = queue.filter((q) => q.state === "fetching").length;
   const asleep = useAsleep(saving + fetching > 0);
-  const state: MascotState = override !== "auto" ? override : saving ? "downloading" : asleep ? "sleeping" : "idle";
+  const state: MascotState = saving ? "downloading" : asleep ? "sleeping" : "idle";
   const line = status(mascotStatus[state], kaomoji, saving);
 
   const stats = [

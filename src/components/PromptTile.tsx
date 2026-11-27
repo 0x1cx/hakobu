@@ -21,7 +21,7 @@ export function PromptTile() {
   }, [live, magnet]);
 
   const send = async () => {
-    if (!live) return notify("sample data: switch to the account under settings · preview to add magnets", "var(--yellow)");
+    if (!live) return notify("sample data: sign in under settings · account to add magnets", "var(--yellow)");
     if (!magnet) return;
     const { seed, zip } = useStore.getState();
     setBusy(true);

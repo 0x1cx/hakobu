@@ -7,6 +7,7 @@ mod magnet;
 mod paths;
 mod settings;
 mod state;
+mod tray;
 
 use api::ApiError;
 use downloader::{Config, Downloader, Event, Links, State};
@@ -14,7 +15,7 @@ use settings::{Saved, Settings};
 use state::{AppState, Entry, JOURNAL_LEN};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, RunEvent};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 /// Download links come from `requestdl`. The link carries a secret, so it goes straight to the downloader and nowhere else.
@@ -31,11 +32,14 @@ fn links(http: reqwest::Client) -> Links {
     })
 }
 
-/// Turns downloader events into journal lines and UI events, saves the state file on changes,
-/// and sends progress about 4 times a second while something is saving.
+/// Turns downloader events into journal lines, notifications and UI events, saves the state file on
+/// changes, and sends progress about 4 times a second while something is saving. The tray tooltip
+/// shows the total speed, updated once a second.
 async fn forward(app: AppHandle, mut rx: UnboundedReceiver<Event>) {
     let mut tick = tokio::time::interval(Duration::from_millis(250));
     let mut ticks = 0u32;
+    let mut seen = tray::seen(&app.state::<AppState>().dl.records());
+    let mut tip = tray::IDLE.to_string();
     loop {
         tokio::select! {
             ev = rx.recv() => {
@@ -43,27 +47,42 @@ async fn forward(app: AppHandle, mut rx: UnboundedReceiver<Event>) {
                 match ev {
                     None => break,
                     Some(Event::Journal(kind, text)) => {
-                        let entry = Entry { at: downloader::now_ms(), kind, text };
+                        let entry = Entry::new(downloader::now_ms(), kind, &text);
                         let mut journal = state.journal.lock().unwrap();
                         journal.push_front(entry.clone());
                         journal.truncate(JOURNAL_LEN);
                         drop(journal);
+                        state.save();
                         let _ = app.emit("journal", entry);
                     }
                     Some(Event::Changed) => {
                         state.save();
+                        let records = state.dl.records();
+                        tray::notify(&app, &seen, &records);
+                        seen = tray::seen(&records);
                         let _ = app.emit("dl-progress", commands::progress(&state));
                     }
                 }
             }
             _ = tick.tick() => {
                 let state = app.state::<AppState>();
-                if state.dl.any_active() {
-                    let _ = app.emit("dl-progress", commands::progress(&state));
+                ticks += 1;
+                let active = state.dl.any_active();
+                let mut speed = None;
+                if active {
+                    let p = commands::progress(&state);
+                    speed = Some(p.jobs.iter().map(|j| j.speed).sum());
+                    let _ = app.emit("dl-progress", p);
                     // Today's byte count is saved now and then, so a crash loses little of it.
-                    ticks += 1;
                     if ticks % 40 == 0 {
                         state.save();
+                    }
+                }
+                if ticks % 4 == 0 {
+                    let text = tray::tooltip(speed);
+                    if text != tip {
+                        tray::set_tooltip(&app, &text);
+                        tip = text;
                     }
                 }
             }
@@ -76,23 +95,26 @@ pub fn run() {
     tauri::Builder::default()
         // First, so a second launch hands its arguments over and quits before anything else starts.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if let Some(win) = app.get_webview_window("main") {
-                let _ = win.unminimize();
-                let _ = win.show();
-                let _ = win.set_focus();
-            }
+            tray::show(app);
             if let Some(m) = handler::incoming(args) {
                 let _ = app.emit("magnet", m);
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .on_webview_event(commands::on_webview_event)
+        .on_window_event(tray::on_window_event)
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let settings_file = dir.join("settings.json");
             let state_file = dir.join("state.json");
-            let settings = settings::load::<Settings>(&settings_file).clamped();
+            let mut settings = settings::load::<Settings>(&settings_file).clamped();
+            // A moved portable exe points the handler at itself again, while the switch is on.
+            if let Some(reg) = settings.magnet_registration.as_ref().filter(|_| settings.magnet_handler).and_then(|r| handler::refresh(app.handle(), r)) {
+                settings.magnet_registration = Some(reg);
+                settings::save(&settings_file, &settings);
+            }
             let saved: Saved = settings::load(&state_file);
             let http = api::client();
             let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
@@ -112,10 +134,11 @@ pub fn run() {
                 state_file,
                 default_dir,
                 picks: Mutex::new(saved.picks),
-                journal: Mutex::new(Default::default()),
+                journal: Mutex::new(saved.journal.iter().take(JOURNAL_LEN).map(|e| Entry::new(e.at, &e.kind, &e.text)).collect()),
                 wallpaper_dir: app.path().app_data_dir()?.join("wallpaper"),
                 magnet_in: Mutex::new(handler::incoming(std::env::args())),
             });
+            tray::setup(app.handle())?;
             tauri::async_runtime::spawn(forward(app.handle().clone(), rx));
             Ok(())
         })
@@ -150,10 +173,18 @@ pub fn run() {
             commands::set_look,
             commands::pick_wallpaper,
             commands::set_magnet_handler,
+            commands::set_behavior,
             commands::take_magnet,
             commands::open_default_apps,
             commands::note_cached,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, ev| {
+            if let RunEvent::Exit = ev {
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.save();
+                }
+            }
+        });
 }
