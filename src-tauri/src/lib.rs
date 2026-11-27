@@ -90,6 +90,28 @@ async fn forward(app: AppHandle, mut rx: UnboundedReceiver<Event>) {
     }
 }
 
+/// Rounds the window itself on Windows 11, so the native blur gets the same corners as the page. Windows
+/// picks the radius. Older Windows refuses the attribute and keeps a square blur.
+#[cfg(windows)]
+fn round_corners(win: &tauri::WebviewWindow) {
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmSetWindowAttribute(hwnd: *mut std::ffi::c_void, attribute: u32, value: *const std::ffi::c_void, size: u32) -> i32;
+    }
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWA_BORDER_COLOR: u32 = 34;
+    const DWMWCP_ROUND: u32 = 2;
+    const DWMWA_COLOR_NONE: u32 = 0xFFFF_FFFE;
+    let Ok(hwnd) = win.hwnd() else { return };
+    // Without the second one Windows draws its own thin border around the rounded window.
+    for (attribute, value) in [(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND), (DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE)] {
+        unsafe { DwmSetWindowAttribute(hwnd.0 as _, attribute, (&raw const value).cast(), 4) };
+    }
+}
+
+#[cfg(not(windows))]
+fn round_corners(_win: &tauri::WebviewWindow) {}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -139,6 +161,9 @@ pub fn run() {
                 magnet_in: Mutex::new(handler::incoming(std::env::args())),
             });
             tray::setup(app.handle())?;
+            if let Some(win) = app.get_webview_window("main") {
+                round_corners(&win);
+            }
             tauri::async_runtime::spawn(forward(app.handle().clone(), rx));
             Ok(())
         })

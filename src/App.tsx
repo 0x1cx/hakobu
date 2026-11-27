@@ -93,10 +93,11 @@ export default function App() {
     ready.then(showWindow, showWindow);
   }, [settled]);
 
-  // The page rounds its own corners, except when it fills the screen.
+  // The page rounds its own corners, except when it fills the screen. 8px is the radius Windows 11 gives
+  // the window (round_corners in lib.rs), so the page and the native blur share one edge.
   const [maximized, setMaximized] = useState(false);
   useEffect(() => watchMaximized(setMaximized), []);
-  const radius = maximized ? 0 : 10;
+  const radius = maximized ? 0 : 8;
 
   // First run, or a cleared key: go to sign-in. The intro plays meanwhile.
   useEffect(() => {
