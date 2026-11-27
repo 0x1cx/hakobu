@@ -11,7 +11,7 @@ import { getFiles } from "../downloads";
 // Get on a cloud row downloads every file of that torrent.
 function getAll(id: number, name: string) {
   const t = useStore.getState().torrents.find((x) => x.id === id);
-  getFiles(id, name, (t?.files ?? []).map((f) => ({ id: f.id, path: f.name, size: f.size, infected: f.infected })));
+  getFiles(id, name, (t?.files ?? []).map((f) => ({ id: f.id, path: f.name, size: f.size })));
 }
 
 const columns = "14px minmax(0, 1fr) 80px 96px 200px 92px";

@@ -8,11 +8,27 @@ use crate::paths;
 use crate::settings::{self, Pick};
 use crate::state::{AppState, Device, Entry};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::State;
 
 const MAX_TORRENT_FILE: u64 = 10 * 1024 * 1024;
+
+/// .torrent paths the user picked or dropped. `add_torrent_file` reads these and no other path, once each.
+static OFFERED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn offer(paths: impl IntoIterator<Item = PathBuf>) {
+    let torrents = paths.into_iter().filter(|p| p.to_string_lossy().to_ascii_lowercase().ends_with(".torrent"));
+    OFFERED.lock().unwrap().extend(torrents);
+}
+
+/// Remembers dropped files. It runs before the page hears of the drop.
+pub fn on_webview_event<R: tauri::Runtime>(_: &tauri::Webview<R>, event: &tauri::WebviewEvent) {
+    if let tauri::WebviewEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+        offer(paths.iter().cloned());
+    }
+}
 
 #[derive(Serialize)]
 pub struct SignInCode {
@@ -165,6 +181,13 @@ pub async fn add_torrent_file(state: State<'_, AppState>, path: String, seed: u8
     if !name.to_ascii_lowercase().ends_with(".torrent") {
         return Err(ApiError::local("LOCAL", "only .torrent files can be added"));
     }
+    let offered = {
+        let mut o = OFFERED.lock().unwrap();
+        o.iter().position(|p| p == path).map(|i| o.swap_remove(i)).is_some()
+    };
+    if !offered {
+        return Err(ApiError::local("LOCAL", "only files picked or dropped here can be added"));
+    }
     let len = std::fs::metadata(path).map_err(|_| ApiError::local("LOCAL", format!("could not read {name}")))?.len();
     if len > MAX_TORRENT_FILE {
         return Err(ApiError::local("LOCAL", format!("{name} is over 10 MB")));
@@ -180,7 +203,9 @@ pub async fn add_torrent_file(state: State<'_, AppState>, path: String, seed: u8
 pub async fn pick_torrents(app: tauri::AppHandle) -> Vec<String> {
     use tauri_plugin_dialog::DialogExt;
     let picked = app.dialog().file().add_filter("torrent files", &["torrent"]).blocking_pick_files();
-    picked.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned()).collect()
+    let paths: Vec<PathBuf> = picked.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).collect();
+    offer(paths.iter().cloned());
+    paths.into_iter().map(|p| p.to_string_lossy().into_owned()).collect()
 }
 
 /// Remove from TorBox, or ask TorBox to look for peers again.
@@ -226,16 +251,29 @@ pub struct GetFile {
     size: f64,
 }
 
-/// Starts downloading the given files of a torrent that is ready on TorBox.
+/// Starts downloading the given files of a torrent that is ready on TorBox. Files TorBox flags as
+/// infected are fetched only if the user says so in a system dialog, which the page cannot answer.
 #[tauri::command]
-pub async fn get_files(state: State<'_, AppState>, torrent_id: i64, torrent_name: String, files: Vec<GetFile>) -> Result<(), ()> {
+pub async fn get_files(app: tauri::AppHandle, state: State<'_, AppState>, torrent_id: i64, torrent_name: String, files: Vec<GetFile>) -> Result<(), ApiError> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let list = api::my_list(&state.http, &auth::require()?, true).await?;
+    let torrent = list.iter().find(|t| t.id == torrent_id).ok_or(ApiError::local("LOCAL", "torbox does not list this torrent"))?;
+    let flagged: Vec<i64> = torrent.files.iter().filter(|f| f.infected).map(|f| f.id).collect();
+    let bad = files.iter().filter(|f| flagged.contains(&f.id)).count();
+    let text = if bad == 1 { "torbox flagged 1 of these files as infected. download it anyway?".to_string() } else { format!("torbox flagged {bad} of these files as infected. download them anyway?") };
+    let allow = bad == 0 || app.dialog().message(text).title("flagged as infected").kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom("get anyway".into(), "skip them".into())).blocking_show();
     let dir = state.download_dir();
     state.picks.lock().unwrap().retain(|p| p.torrent_id != torrent_id);
-    for f in files {
-        match paths::safe_join(&dir, &f.name) {
-            Some(path) => state.dl.add(torrent_id, &torrent_name, f.id, &f.name, path, f.size.max(0.0) as u64).await,
-            None => state.dl.note("warn", format!("skipped a file in {torrent_name} whose name has nothing usable left")),
+    for f in files.into_iter().filter(|f| allow || !flagged.contains(&f.id)) {
+        let Some(path) = paths::safe_join(&dir, &f.name) else {
+            state.dl.note("warn", format!("skipped a file in {torrent_name} whose name has nothing usable left"));
+            continue;
+        };
+        if !paths::make_dirs(&dir, &path) {
+            state.dl.note("warn", format!("skipped {}: its folder could not be made inside the download folder", f.name));
+            continue;
         }
+        state.dl.add(torrent_id, &torrent_name, f.id, &f.name, path, f.size.max(0.0) as u64).await;
     }
     state.save();
     Ok(())
