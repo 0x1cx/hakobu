@@ -11,7 +11,7 @@ import { Settings } from "./screens/Settings";
 import { SignIn } from "./screens/SignIn";
 import { sampleOnly, useStore } from "./store/store";
 import { addFiles, inTauri, startPolling } from "./api";
-import { growWindow, showWindow, shrinkWindow } from "./window";
+import { FULL, growWindow, showWindow, shrinkWindow } from "./window";
 import { startLocal } from "./downloads";
 import type { Confirm } from "./store/store";
 
@@ -76,8 +76,11 @@ export default function App() {
   const ui = intro === "playing" ? "ui-wait" : intro === "leaving" ? "ui-in" : undefined;
 
   // The intro plays in a small window; it grows to full size when the intro ends or is skipped.
+  // While the window is small or growing, the page is laid out at the full size and centered, so the
+  // growing window only uncovers it. Laying everything out again at every step is what made the growth stutter.
   const shown = useRef(false);
   const small = useRef(false);
+  const [fixed, setFixed] = useState(inTauri && intro === "playing");
   useEffect(() => {
     if (!shown.current) {
       shown.current = true;
@@ -85,10 +88,11 @@ export default function App() {
       showWindow(small.current);
     } else if (intro === "playing" && !small.current) {
       small.current = true;
+      setFixed(inTauri);
       shrinkWindow();
     } else if (intro !== "playing" && small.current) {
       small.current = false;
-      growWindow();
+      growWindow().then(() => setFixed(false), () => setFixed(false));
     }
   }, [intro]);
 
@@ -123,7 +127,7 @@ export default function App() {
   }, []);
 
   return (
-    <div style={{ position: "relative", height: "100%", overflow: "hidden" }}>
+    <div style={fixed ? { position: "absolute", left: "50%", top: "50%", width: FULL.w, height: FULL.h, transform: "translate(-50%, -50%)", overflow: "hidden" } : { position: "relative", height: "100%", overflow: "hidden" }}>
       <Wallpaper />
       {intro !== "off" && <Intro />}
       <div className={ui} style={{ position: "relative", boxSizing: "border-box", height: "100%", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>

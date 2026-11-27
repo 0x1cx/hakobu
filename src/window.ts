@@ -6,7 +6,7 @@ import { inTauri } from "./api";
 // The intro plays in a small window that grows to the full size when it ends.
 // tauri.conf.json opens the window hidden at the small size, centered.
 const SMALL = { w: 520, h: 320 };
-const FULL = { w: 1280, h: 800 };
+export const FULL = { w: 1280, h: 800 };
 const MIN = new LogicalSize(1000, 640);
 
 // Rust moves and resizes the window in one step per frame, around its center.
@@ -25,7 +25,7 @@ export async function shrinkWindow() {
   await resize(SMALL.w, SMALL.h, 0);
 }
 
-export async function growWindow(ms = 420) {
+export async function growWindow(ms = 520) {
   if (!inTauri) return;
   const win = getCurrentWindow();
   if (!(await win.isMaximized())) await resize(FULL.w, FULL.h, ms);

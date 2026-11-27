@@ -167,7 +167,7 @@ File names come from torrents, so they are untrusted input. `paths.rs` must:
 - Split the name on `/` and `\`. Drop empty parts, `.`, and `..`.
 - Remove `< > : " | ? *` and control characters. Trim trailing dots and spaces.
 - Prefix `_` to Windows device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, with or without an extension).
-- Cut each part to 200 characters.
+- Cut each part to 200 UTF-16 units (the unit NTFS counts), without splitting a character.
 - Join under the download folder, then confirm the result is still inside it. Refuse otherwise.
 
 ### Magnet link handler

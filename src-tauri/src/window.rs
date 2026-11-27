@@ -21,6 +21,24 @@ fn set_bounds(win: &WebviewWindow, x: i32, y: i32, w: i32, h: i32, border: (i32,
     let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
 }
 
+// Waits for the compositor's next frame, so each step lands on its own screen refresh.
+// A plain sleep drifts against the refresh and shows as uneven motion.
+#[cfg(windows)]
+fn next_frame() {
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmFlush() -> i32;
+    }
+    if unsafe { DwmFlush() } != 0 {
+        std::thread::sleep(Duration::from_millis(8));
+    }
+}
+
+#[cfg(not(windows))]
+fn next_frame() {
+    std::thread::sleep(Duration::from_millis(8));
+}
+
 /// Grows or shrinks the window around its center to the given inner size (logical pixels) over `ms`.
 #[tauri::command]
 pub async fn resize_window(window: WebviewWindow, width: f64, height: f64, ms: u64) {
@@ -32,17 +50,22 @@ pub async fn resize_window(window: WebviewWindow, width: f64, height: f64, ms: u
     let (bw, bh) = (w0 - inner.width as f64, h0 - inner.height as f64);
     let (w1, h1) = (width * scale + bw, height * scale + bh);
     let (cx, cy) = ((pos.x as f64 + w0 / 2.0).round() as i32, (pos.y as f64 + h0 / 2.0).round() as i32);
-    let start = Instant::now();
-    loop {
-        let t = if ms == 0 { 1.0 } else { (start.elapsed().as_secs_f64() * 1000.0 / ms as f64).min(1.0) };
-        let ease = 1.0 - (1.0 - t).powi(5);
-        // Whole half-sizes keep the center on the same pixel in every step.
-        let half_w = ((w0 + (w1 - w0) * ease) / 2.0).round() as i32;
-        let half_h = ((h0 + (h1 - h0) * ease) / 2.0).round() as i32;
-        set_bounds(&window, cx - half_w, cy - half_h, half_w * 2, half_h * 2, (bw as i32, bh as i32));
-        if t >= 1.0 {
-            return;
+    // The loop blocks on the compositor, so it runs off the async threads.
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        let start = Instant::now();
+        loop {
+            let t = if ms == 0 { 1.0 } else { (start.elapsed().as_secs_f64() * 1000.0 / ms as f64).min(1.0) };
+            // Ease in and out: an ease-out alone covers a fifth of the distance in the first frame, which looks like a jump.
+            let ease = if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 };
+            // Whole half-sizes keep the center on the same pixel in every step.
+            let half_w = ((w0 + (w1 - w0) * ease) / 2.0).round() as i32;
+            let half_h = ((h0 + (h1 - h0) * ease) / 2.0).round() as i32;
+            set_bounds(&window, cx - half_w, cy - half_h, half_w * 2, half_h * 2, (bw as i32, bh as i32));
+            if t >= 1.0 {
+                return;
+            }
+            next_frame();
         }
-        tokio::time::sleep(Duration::from_millis(8)).await;
-    }
+    })
+    .await;
 }
