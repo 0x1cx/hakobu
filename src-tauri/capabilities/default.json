@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Window controls for the main window, and the drag-drop event",
+  "description": "Window controls for the main window, the intro window resize, and the drag-drop event",
   "windows": ["main"],
   "permissions": [
     "core:window:allow-minimize",
@@ -10,6 +10,15 @@
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-set-effects",
+    "core:window:allow-show",
+    "core:window:allow-is-maximized",
+    "core:window:allow-scale-factor",
+    "core:window:allow-inner-size",
+    "core:window:allow-outer-size",
+    "core:window:allow-outer-position",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-set-min-size",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Wallpaper } from "./components/Wallpaper";
@@ -11,6 +11,7 @@ import { Settings } from "./screens/Settings";
 import { SignIn } from "./screens/SignIn";
 import { useStore } from "./store/store";
 import { addFiles, inTauri, startPolling } from "./api";
+import { growWindow, showWindow, shrinkWindow } from "./window";
 
 const screens = { downloads: Downloads, add: Add, cloud: Cloud, settings: Settings, signin: SignIn };
 
@@ -61,6 +62,23 @@ export default function App() {
   const signedIn = useStore((s) => s.signedIn);
   const Screen = screens[screen];
   const ui = intro === "playing" ? "ui-wait" : intro === "leaving" ? "ui-in" : undefined;
+
+  // The intro plays in a small window; it grows to full size when the intro ends or is skipped.
+  const shown = useRef(false);
+  const small = useRef(false);
+  useEffect(() => {
+    if (!shown.current) {
+      shown.current = true;
+      small.current = intro === "playing";
+      showWindow(small.current);
+    } else if (intro === "playing" && !small.current) {
+      small.current = true;
+      shrinkWindow();
+    } else if (intro !== "playing" && small.current) {
+      small.current = false;
+      growWindow();
+    }
+  }, [intro]);
 
   // First run, or a cleared key: go to sign-in. The intro plays meanwhile.
   useEffect(() => {

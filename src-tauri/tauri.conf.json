@@ -14,11 +14,10 @@
       {
         "label": "main",
         "title": "TorBox Client",
-        "width": 1280,
-        "height": 800,
-        "minWidth": 1000,
-        "minHeight": 640,
+        "width": 560,
+        "height": 340,
         "center": true,
+        "visible": false,
         "decorations": false,
         "transparent": true,
         "windowEffects": {

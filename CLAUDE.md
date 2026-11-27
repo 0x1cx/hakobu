@@ -21,7 +21,7 @@ Unofficial TorBox desktop client. `PLAN.md` is the spec; `design/mockup-download
 
 - `src/theme/tokens.css`: color tokens, glass panel, buttons, inputs.
 - `src/components/`: Tile, TopBar, Mascot, PromptTile, QueueRow, FilesTile, Journal, AsciiBar, Wallpaper, Intro.
-- `src/components/Intro.tsx` + the `intro-*` keyframes at the end of `tokens.css`: the startup lockup (PLAN.md section 5). The store field `intro` (`playing`, `leaving`, `off`) drives it; any click or key skips it.
+- `src/components/Intro.tsx` + the `intro-*` keyframes at the end of `tokens.css`: the startup lockup (PLAN.md section 5). The store field `intro` (`playing`, `leaving`, `off`) drives it; any click or key skips it. The window opens hidden at 560x340 (`tauri.conf.json`), `src/window.ts` shows it and grows it to 1280x800 (min 1000x640) when the intro ends, or right away when the intro is off.
 - `src/screens/`: Downloads, Add, Cloud, Settings, SignIn.
 - `src-tauri/src/`: `api.rs` (TorBox client, typed models, `ApiError`), `auth.rs` (keyring storage, sign-in page check), `magnet.rs` (info hash from hex or base32), `commands.rs` (what the UI calls), `state.rs` (http client, device sign-in in progress).
 - `src/api.ts`: `call()` wraps every API command (api light, 429 back-off, 401 goes to sign-in), the polling loop, and `useData()`, which gives screens either the fixtures or the account data in the fixture shapes.
