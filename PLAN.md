@@ -337,7 +337,7 @@ Add, Cloud, Settings, and the first-run sign-in screen have no mockup. Design th
 
 ### Startup intro
 
-A short lockup shown once per app start, centered in the window over the wallpaper, before the tiles appear. Built with CSS transforms and opacity only. No library, no sound. All motion uses a quintic ease-out.
+A short lockup shown once per app start, before the tiles appear. During the intro the app window itself is small, about 520x320 and centered on the screen, like a splash. When the intro ends the window grows to its normal size, staying centered, and the tiles fade in. This needs the window set-size and set-position (or center) permissions. With the intro off, the window opens at its normal size. Built with CSS transforms and opacity only. No library, no sound. All motion uses a quintic ease-out.
 
 | Time from start | What happens |
 |---|---|
