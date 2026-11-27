@@ -173,7 +173,11 @@ File names come from torrents, so they are untrusted input. `paths.rs` must:
 ### Magnet link handler
 
 - `tauri-plugin-deep-link` plus `tauri-plugin-single-instance`, so a clicked link goes to the running app instead of starting a second copy.
-- Off by default, behind a Settings toggle, because it takes `magnet:` away from any installed torrent client. Windows may still ask the user to confirm the default app.
+- Off by default, behind a Settings toggle, because it takes `magnet:` away from any installed torrent client.
+- The scheme is not listed in the plugin config: listed schemes are registered by the installer, which would break "off by default". The toggle registers and unregisters at run time, for the exe that is running.
+- Turning it on saves the handler that was there before. Turning it off puts that handler back. The plugin's own unregister is not used, because it deletes the whole `magnet` key, another app's handler included.
+- Windows does not let an app make itself the default. When another app also claims `magnet:`, the user has to pick TorBox Client under Windows Settings, Default apps. The Settings tile says so and has a button that opens that page.
+- A dev build registers the dev exe. Test the handler with a throwaway app identifier and turn it off before closing, or the registration stays behind.
 
 ### Wallpaper
 

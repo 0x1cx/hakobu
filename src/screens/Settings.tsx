@@ -17,6 +17,9 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+// The gap leaves room for the tag that sits on each tile's top border.
+const column = { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 24 } as const;
+
 function Group({ tag, children }: { tag: string; children: ReactNode }) {
   return (
     <Tile tag={tag} style={{ padding: "22px 18px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
@@ -126,7 +129,9 @@ export function Settings() {
 
   return (
     <div className="scroll" style={{ flex: 1, minHeight: 0, margin: "0 -6px", padding: "10px 6px 4px" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "24px 12px", alignItems: "start" }}>
+      {/* Three columns that each stack their own tiles, so a short tile leaves no hole beside a tall one. */}
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+        <div style={column}>
         <Group tag="download folder">
           <div className="ellipsis" title={dl?.download_dir}>→ {dl?.download_dir ?? "Downloads"}</div>
           <div style={{ display: "flex", gap: 6 }}>
@@ -138,39 +143,6 @@ export function Settings() {
           <Line label="per file"><Stepper value={perFile} min={1} max={16} onChange={(v) => setConnections(v, cap)} /></Line>
           <Line label="total cap"><Stepper value={cap} min={1} max={64} onChange={(v) => setConnections(perFile, v)} /></Line>
           <span className="muted">files past the cap wait their turn · per file applies to new downloads</span>
-        </Group>
-        <Group tag="wallpaper">
-          <Choice options={[["scene", "scene"], ["image", "own image"], ["none", "none"]]} value={wallpaper} onPick={pickWallpaper} />
-          {wallpaper === "image" && <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => settingsCall("pick_wallpaper")}>pick another image</button>}
-          <span className="muted">none shows the blurred desktop through the glass · a picked image is copied into the app folder</span>
-        </Group>
-        <Group tag="window effect">
-          <Choice options={[["mica", "mica"], ["acrylic", "acrylic"], ["none", "none"]]} value={effect} off={(["mica", "acrylic"] as const).filter((e) => !effects[e])} onPick={(e) => set({ effect: e })} />
-          <span className="muted">{effects.mica ? "acrylic blurs the windows behind and may lag while dragging" : "mica needs windows 11; without an effect the scene shows instead of a clear window"}</span>
-        </Group>
-        <Group tag="glass">
-          <Line label="blur"><Slider label="Panel blur" value={blur} max={40} unit="px" onChange={(v) => set({ blur: v })} /></Line>
-          <Line label="dim"><Slider label="Wallpaper dim" value={dim} max={80} unit="%" onChange={(v) => set({ dim: v })} /></Line>
-          <span className="muted">blur is for the panels; windows fixes the strength of the native one</span>
-        </Group>
-        <Group tag="startup intro">
-          <Check on={introOn} label="play the intro at start" onToggle={() => set({ introOn: !introOn })} />
-          <span className="muted">skipped when windows asks for reduced motion</span>
-          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => set({ intro: "playing" })}>replay intro</button>
-        </Group>
-        <Group tag="kaomoji">
-          <Check on={kaomoji} label="kaomoji in status text" onToggle={() => set({ kaomoji: !kaomoji })} />
-          <span className="muted">e.g. <span style={{ color: "var(--pink)" }}>{sample.kao}</span> {sample.text}</span>
-        </Group>
-        <Group tag="accent">
-          <div style={{ display: "flex", gap: 8 }}>
-            {accentNames.map((a) => (
-              <button key={a} aria-label={`Accent ${a}`} aria-pressed={a === accent} onClick={() => set({ accent: a })} style={{ width: 40, height: 24, borderRadius: 6, background: accentColor(theme, a), border: a === accent ? "2px solid var(--text)" : "1px solid var(--line)" }} />
-            ))}
-          </div>
-        </Group>
-        <Group tag="theme">
-          <Choice options={themeNames} value={theme} onPick={(t) => set({ theme: t })} />
         </Group>
         <Group tag="magnet links">
           <Check on={magnetHandler} label="open magnet: links in this app" onToggle={() => settingsCall("set_magnet_handler", { on: !magnetHandler })} />
@@ -190,6 +162,43 @@ export function Settings() {
             <button className="btn danger" onClick={signOut}>sign out</button>
           </div>
         </Group>
+        </div>
+        <div style={column}>
+        <Group tag="wallpaper">
+          <Choice options={[["scene", "scene"], ["image", "own image"], ["none", "none"]]} value={wallpaper} onPick={pickWallpaper} />
+          {wallpaper === "image" && <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => settingsCall("pick_wallpaper")}>pick another image</button>}
+          <span className="muted">none shows the blurred desktop through the glass · a picked image is copied into the app folder</span>
+        </Group>
+        <Group tag="window effect">
+          <Choice options={[["mica", "mica"], ["acrylic", "acrylic"], ["none", "none"]]} value={effect} off={(["mica", "acrylic"] as const).filter((e) => !effects[e])} onPick={(e) => set({ effect: e })} />
+          <span className="muted">{effects.mica ? "acrylic blurs the windows behind and may lag while dragging" : "mica needs windows 11; without an effect the scene shows instead of a clear window"}</span>
+        </Group>
+        <Group tag="glass">
+          <Line label="blur"><Slider label="Panel blur" value={blur} max={40} unit="px" onChange={(v) => set({ blur: v })} /></Line>
+          <Line label="dim"><Slider label="Wallpaper dim" value={dim} max={80} unit="%" onChange={(v) => set({ dim: v })} /></Line>
+          <span className="muted">blur is for the panels; windows fixes the strength of the native one</span>
+        </Group>
+        <Group tag="accent">
+          <div style={{ display: "flex", gap: 8 }}>
+            {accentNames.map((a) => (
+              <button key={a} aria-label={`Accent ${a}`} aria-pressed={a === accent} onClick={() => set({ accent: a })} style={{ width: 40, height: 24, borderRadius: 6, background: accentColor(theme, a), border: a === accent ? "2px solid var(--text)" : "1px solid var(--line)" }} />
+            ))}
+          </div>
+        </Group>
+        <Group tag="theme">
+          <Choice options={themeNames} value={theme} onPick={(t) => set({ theme: t })} />
+        </Group>
+        </div>
+        <div style={column}>
+        <Group tag="startup intro">
+          <Check on={introOn} label="play the intro at start" onToggle={() => set({ introOn: !introOn })} />
+          <span className="muted">skipped when windows asks for reduced motion</span>
+          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => set({ intro: "playing" })}>replay intro</button>
+        </Group>
+        <Group tag="kaomoji">
+          <Check on={kaomoji} label="kaomoji in status text" onToggle={() => set({ kaomoji: !kaomoji })} />
+          <span className="muted">e.g. <span style={{ color: "var(--pink)" }}>{sample.kao}</span> {sample.text}</span>
+        </Group>
         <Group tag="about">
           <Line label="app">torbox client 0.1.0</Line>
           <Line label="shell">tauri 2 + rust</Line>
@@ -201,6 +210,7 @@ export function Settings() {
           <Line label="mascot"><Choice options={(["auto", "idle", "downloading", "done", "error", "sleeping"] as (MascotState | "auto")[]).map((m) => [m, m])} value={mascot} onPick={(m) => set({ mascot: m })} /></Line>
           <span className="muted">temporary, goes away once the look is approved · sample data and a fixed mascot face, for looking at the design</span>
         </Group>
+        </div>
       </div>
     </div>
   );
