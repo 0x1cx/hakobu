@@ -10,18 +10,31 @@ const faces: Record<MascotState, [string, string, string, string, string]> = {
   sleeping: ["-", "-", ".", "[ zzz ]", "  z Z"],
 };
 
+const sp = (n: number) => " ".repeat(n);
+const stickerRow = `|${sp(6)}|${sp(19)}|${sp(6)}|`;
+
+// 35 columns. The sticker's three inner rows stay empty: the name and the tag are laid over them in a bigger font.
 function frame(state: MascotState, blink: boolean) {
-  let [l, r, mouth, tag, mark] = faces[state];
+  let [l, r, mouth, , mark] = faces[state];
   if (blink) [l, r] = ["-", "-"];
   return [
-    `      /\\     /\\${mark}`,
-    `     /  \\___/  \\`,
-    `    (   ${l}   ${r}   )`,
-    `    (     ${mouth}     )`,
-    ` .--(")-------(")--.`,
-    ` |   t o r b o x   |`,
-    ` |     ${tag}     |`,
-    ` '-----------------'`,
+    `         /\\             /\\${mark}`,
+    `        /  \\           /  \\`,
+    `       / /\\ \\_________/ /\\ \\`,
+    `      /                     \\`,
+    `     |      ${l}         ${r}      |`,
+    ` --- |  //       ${mouth}       //  | ---`,
+    `      \\                     /`,
+    `.-----(")-----------------(")-----.`,
+    `|\\${sp(31)}/|`,
+    `| '${"-".repeat(29)}' |`,
+    `|${sp(6)}.${"-".repeat(19)}.${sp(6)}|`,
+    stickerRow,
+    stickerRow,
+    stickerRow,
+    `|${sp(6)}'${"-".repeat(19)}'${sp(6)}|`,
+    `|  ^^${sp(17)}|| ||| | || |`,
+    `'${"-".repeat(33)}'`,
   ].join("\n");
 }
 
@@ -49,8 +62,12 @@ export function Mascot({ state, blink: forced }: { state: MascotState; blink?: b
   }, [state, forced !== undefined]);
 
   return (
-    <pre key={state} className="mascot">
-      {frame(state, forced ?? blink)}
-    </pre>
+    <div key={state} className="mascot">
+      <pre>{frame(state, forced ?? blink)}</pre>
+      <div className="mascot-label">
+        <span>t o r b o x</span>
+        <span>{faces[state][3]}</span>
+      </div>
+    </div>
   );
 }

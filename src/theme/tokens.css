@@ -172,9 +172,10 @@ input::placeholder, textarea::placeholder {
 
 .mascot {
   margin: 0;
+  position: relative;
   font-family: inherit;
-  font-size: 13px;
-  line-height: 1.2;
+  font-size: 10.5px;
+  line-height: 1.18;
   text-align: left; /* ASCII art breaks when a centered parent centers each line on its own */
   color: var(--pink);
   text-shadow: 0 0 14px rgba(247, 168, 208, 0.45);
@@ -182,6 +183,27 @@ input::placeholder, textarea::placeholder {
 }
 @keyframes face-in {
   from { opacity: 0.2; }
+}
+.mascot pre {
+  margin: 0;
+  font: inherit;
+}
+/* The name and tag sit over the sticker's empty rows: 8 columns in, 11 rows down, 19 columns by 3 rows. */
+.mascot-label {
+  position: absolute;
+  left: 8ch;
+  top: calc(11 * 1.18em);
+  width: 19ch;
+  height: calc(3 * 1.18em);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.mascot-label span {
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: pre;
 }
 
 .scroll {
