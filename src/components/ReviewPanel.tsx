@@ -49,6 +49,10 @@ export function ReviewPanel() {
       <Choice label="effect" options={["mica", "acrylic", "none"] as NativeEffect[]} value={s.effect} onPick={(e) => { s.set({ effect: e }); applyEffect(e); }} />
       <Choice label="mascot" options={["auto", "idle", "downloading", "done", "error", "sleeping"] as (MascotState | "auto")[]} value={s.mascot} onPick={(m) => s.set({ mascot: m })} />
       <Choice label="kaomoji" options={["on", "off"]} value={s.kaomoji ? "on" : "off"} onPick={(k) => s.set({ kaomoji: k === "on" })} />
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ width: 70, color: "var(--cyan)" }}>intro</span>
+        <button className="btn" style={{ height: 24, padding: "0 8px" }} onClick={() => s.set({ intro: "playing" })}>replay intro</button>
+      </div>
       <Choice label="screen" options={["app", "sign-in"]} value={s.screen === "signin" ? "sign-in" : "app"} onPick={(v) => s.set({ screen: v === "sign-in" ? "signin" : "downloads" })} />
       <input
         ref={file}

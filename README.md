@@ -4,7 +4,7 @@ Unofficial client, not affiliated with TorBox.
 
 A Windows desktop app that sends magnet links and .torrent files to [TorBox](https://torbox.app), a cloud torrent service, then downloads the finished files to your PC over fast multi-connection HTTP. TorBox does the peer-to-peer part in its cloud; this app never joins a swarm. The look is frosted glass over a drawn wallpaper, terminal styling, and a small ASCII cat called hako.
 
-Status: early. The current build shows the interface with made-up sample data. It does not talk to TorBox yet. A temporary review panel (F2 shows or hides it) switches the wallpaper mode, the native blur effect, the mascot state and the kaomoji.
+Status: early. The current build shows the interface with made-up sample data. It does not talk to TorBox yet. A temporary review panel (F2 shows or hides it) switches the wallpaper mode, the native blur effect, the mascot state and the kaomoji, and replays the startup intro.
 
 ## Run from source
 

@@ -223,3 +223,58 @@ input::placeholder, textarea::placeholder {
 .win:hover {
   background: rgba(192, 202, 245, 0.1);
 }
+
+/* Startup intro. All motion uses a quintic ease-out. */
+:root {
+  --quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.intro-cat {
+  animation: intro-cat-in 0.95s var(--quint) both;
+}
+@keyframes intro-cat-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.9); }
+}
+.intro-slide {
+  animation: intro-slide 0.85s var(--quint) 1.08s both;
+}
+@keyframes intro-slide {
+  from { transform: translateX(var(--shift, 0px)); }
+}
+.intro-letter {
+  display: inline-block;
+  animation: intro-letter 0.34s var(--quint) calc(1.28s + var(--i) * 0.04s) both;
+}
+/* Letters start bunched toward the first one and glide out to their places. */
+@keyframes intro-letter {
+  from { opacity: 0; transform: translate(calc(var(--i) * -0.6ch), 6px); }
+}
+.intro-line {
+  position: absolute;
+  left: 0;
+  right: 0.08em;
+  bottom: -6px;
+  height: 1px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: intro-line 0.4s var(--quint) 1.9s both;
+}
+@keyframes intro-line {
+  0% { transform: scaleX(0); opacity: 1; }
+  60% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+.intro-exit {
+  animation: intro-exit 0.6s var(--quint) 2.65s forwards;
+}
+@keyframes intro-exit {
+  to { opacity: 0; transform: translateY(-8px); }
+}
+.ui-wait {
+  opacity: 0;
+}
+.ui-in {
+  animation: ui-in 0.5s var(--quint) both;
+}
+@keyframes ui-in {
+  from { opacity: 0; }
+}

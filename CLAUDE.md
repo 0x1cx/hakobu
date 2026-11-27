@@ -19,12 +19,13 @@ Unofficial TorBox desktop client. `PLAN.md` is the spec; `design/mockup-download
 ## Layout
 
 - `src/theme/tokens.css`: color tokens, glass panel, buttons, inputs.
-- `src/components/`: Tile, TopBar, Mascot, PromptTile, QueueRow, FilesTile, Journal, AsciiBar, Wallpaper.
+- `src/components/`: Tile, TopBar, Mascot, PromptTile, QueueRow, FilesTile, Journal, AsciiBar, Wallpaper, Intro.
+- `src/components/Intro.tsx` + the `intro-*` keyframes at the end of `tokens.css`: the startup lockup (PLAN.md section 5). The store field `intro` (`playing`, `leaving`, `off`) drives it; any click or key skips it.
 - `src/screens/`: Downloads, Add, Cloud, Settings, SignIn.
 - `src/status.ts`: `status(key, kaomoji, n)` returns `{ kao, text }`; `kao` is empty when kaomoji are off.
 - `src/format.ts`: size and eta formatting.
 - `src/fixtures/`: hand-written fake data. Free-licensed titles only, fake ids and hashes.
-- `src/components/ReviewPanel.tsx`: temporary review switches (wallpaper, mascot, kaomoji, native effect). F2 toggles it. URL switches `?screen=<name>&review=0` in `src/store/store.ts` help take screenshots in a plain browser (`npm run dev`, then open http://localhost:1420). Remove all of it once the look is approved.
+- `src/components/ReviewPanel.tsx`: temporary review switches (wallpaper, mascot, kaomoji, native effect). F2 toggles it; it also has "replay intro". URL switches `?screen=<name>&review=0` (a `screen` switch also skips the intro) in `src/store/store.ts` help take screenshots in a plain browser (`npm run dev`, then open http://localhost:1420). Remove all of it once the look is approved.
 - `src-tauri/capabilities/default.json`: only the window calls the UI uses.
 
 ## Rules

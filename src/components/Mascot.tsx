@@ -25,11 +25,12 @@ function frame(state: MascotState, blink: boolean) {
   ].join("\n");
 }
 
-export function Mascot({ state }: { state: MascotState }) {
+// Pass blink to drive the blink from outside; otherwise idle blinks now and then by itself.
+export function Mascot({ state, blink: forced }: { state: MascotState; blink?: boolean }) {
   const [blink, setBlink] = useState(false);
 
   useEffect(() => {
-    if (state !== "idle") return;
+    if (state !== "idle" || forced !== undefined) return;
     let timer = 0;
     const loop = () => {
       timer = window.setTimeout(() => {
@@ -45,11 +46,11 @@ export function Mascot({ state }: { state: MascotState }) {
       clearTimeout(timer);
       setBlink(false);
     };
-  }, [state]);
+  }, [state, forced !== undefined]);
 
   return (
     <pre key={state} className="mascot">
-      {frame(state, blink)}
+      {frame(state, forced ?? blink)}
     </pre>
   );
 }

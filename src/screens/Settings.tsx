@@ -44,6 +44,7 @@ const accents = ["#c4a7ff", "#f7a8d0", "#7dcfff", "#9ece6a"];
 
 export function Settings() {
   const kaomoji = useStore((s) => s.kaomoji);
+  const introOn = useStore((s) => s.introOn);
   const sample = status("idle", true);
 
   return (
@@ -72,6 +73,10 @@ export function Settings() {
         <Group tag="glass">
           <Line label="blur"><span><AsciiBar pct={50} color="var(--accent)" /> 20px</span></Line>
           <Line label="dim"><span><AsciiBar pct={30} color="var(--accent)" /> 30%</span></Line>
+        </Group>
+        <Group tag="startup intro">
+          <Check on={introOn} label="play the intro at start" />
+          <span className="muted">skipped when windows asks for reduced motion</span>
         </Group>
         <Group tag="kaomoji">
           <Check on={kaomoji} label="kaomoji in status text" />
