@@ -3,6 +3,7 @@
 
 use crate::downloader::{MAX_CAP, MAX_PER_FILE, Record};
 use crate::handler::Registration;
+use crate::state::Entry;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
 
@@ -17,11 +18,15 @@ pub struct Settings {
     pub magnet_handler: bool,
     /// Kept while the handler is on, so turning it off can put back what was there before.
     pub magnet_registration: Option<Registration>,
+    /// Closing the window while something downloads keeps the app in the tray. Off: closing always quits.
+    pub close_to_tray: bool,
+    /// System notifications when a torrent's files are all saved or one fails.
+    pub notifications: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { download_dir: None, per_file: 8, cap: 16, look: Look::default(), magnet_handler: false, magnet_registration: None }
+        Settings { download_dir: None, per_file: 8, cap: 16, look: Look::default(), magnet_handler: false, magnet_registration: None, close_to_tray: true, notifications: true }
     }
 }
 
@@ -70,13 +75,14 @@ pub struct Pick {
     pub file_ids: Vec<i64>,
 }
 
-/// What survives a restart besides the settings: picks, downloads, and today's byte count.
+/// What survives a restart besides the settings: picks, downloads, today's byte count, and the journal (newest first).
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Saved {
     pub picks: Vec<Pick>,
     pub downloads: Vec<Record>,
     pub today: (String, u64),
+    pub journal: Vec<Entry>,
 }
 
 pub fn load<T: DeserializeOwned + Default>(path: &Path) -> T {
@@ -146,13 +152,26 @@ mod tests {
         s.look.blur = 8;
         s.magnet_handler = true;
         s.magnet_registration = Some(Registration { previous: None, command: "\"app.exe\" \"%1\"".into() });
+        s.close_to_tray = false;
+        s.notifications = false;
         save(&path, &s);
         let back: Settings = load(&path);
         assert_eq!(back.cap, 24);
         assert_eq!(back.look, s.look);
         assert!(back.magnet_handler);
         assert_eq!(back.magnet_registration, s.magnet_registration);
+        assert!(!back.close_to_tray && !back.notifications);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn journal_survives_a_restart() {
+        let path = temp("journal").with_file_name("state.json");
+        let journal: Vec<Entry> = (0..3).map(|i| Entry::new(i, "done", &format!("file {i} saved"))).collect();
+        save(&path, &Saved { journal, ..Default::default() });
+        let back: Saved = load(&path);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        assert_eq!(back.journal.iter().map(|e| (e.at, e.kind.as_str(), e.text.as_str())).collect::<Vec<_>>(), [(0, "done", "file 0 saved"), (1, "done", "file 1 saved"), (2, "done", "file 2 saved")]);
     }
 
     #[test]
@@ -168,6 +187,7 @@ mod tests {
         assert!(s.look.kaomoji && s.look.intro);
         assert!(!s.magnet_handler);
         assert!(s.magnet_registration.is_none());
+        assert!(s.close_to_tray && s.notifications);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

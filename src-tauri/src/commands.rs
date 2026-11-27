@@ -220,7 +220,7 @@ pub async fn control(state: State<'_, AppState>, operation: String, id: i64) -> 
 
 #[derive(Clone, Serialize)]
 pub struct Progress {
-    jobs: Vec<View>,
+    pub jobs: Vec<View>,
     /// Bytes saved to disk since local midnight.
     today: u64,
 }
@@ -332,6 +332,8 @@ pub struct SettingsView {
     /// Full path of the copied wallpaper image, shown through the asset protocol.
     image_path: Option<String>,
     magnet_handler: bool,
+    close_to_tray: bool,
+    notifications: bool,
     /// Which native window effects this Windows version can draw.
     mica: bool,
     acrylic: bool,
@@ -343,7 +345,7 @@ fn settings_view(state: &AppState) -> SettingsView {
     let s = state.settings.lock().unwrap();
     let image_path = s.look.image.as_ref().map(|f| state.wallpaper_dir.join(f).to_string_lossy().into_owned());
     let (mica, acrylic) = effects_supported();
-    SettingsView { download_dir, per_file: s.per_file, cap: s.cap, look: s.look.clone(), image_path, magnet_handler: s.magnet_handler, mica, acrylic }
+    SettingsView { download_dir, per_file: s.per_file, cap: s.cap, look: s.look.clone(), image_path, magnet_handler: s.magnet_handler, close_to_tray: s.close_to_tray, notifications: s.notifications, mica, acrylic }
 }
 
 // Mica needs Windows 11 (build 22000), acrylic Windows 10 1809 (build 17763). Tauri does not
@@ -465,6 +467,18 @@ pub fn set_magnet_handler(app: tauri::AppHandle, state: State<'_, AppState>, on:
         settings::save(&state.settings_file, &*s);
     }
     Ok(settings_view(&state))
+}
+
+/// Whether closing the window while downloading keeps the app in the tray, and whether to notify.
+#[tauri::command]
+pub fn set_behavior(state: State<'_, AppState>, close_to_tray: bool, notifications: bool) -> SettingsView {
+    {
+        let mut s = state.settings.lock().unwrap();
+        s.close_to_tray = close_to_tray;
+        s.notifications = notifications;
+        settings::save(&state.settings_file, &*s);
+    }
+    settings_view(&state)
 }
 
 /// Opens the default apps page of Windows Settings at this app, to pick it for magnet: links.

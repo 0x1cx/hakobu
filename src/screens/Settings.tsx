@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Tile } from "../components/Tile";
 import { AsciiBar } from "../components/AsciiBar";
-import { useStore, type MascotState, type Wallpaper } from "../store/store";
+import { useStore, type Wallpaper } from "../store/store";
 import { status } from "../status";
 import { invoke } from "@tauri-apps/api/core";
 import { errorText, inTauri, notify } from "../api";
@@ -72,12 +72,13 @@ function Stepper({ value, min, max, onChange }: { value: number; min: number; ma
 
 // Commands that change a setting in Rust and answer with all the settings. Only the fields the
 // command changed are taken, so a look change that is still waiting to be saved is not undone.
-async function settingsCall(cmd: "pick_wallpaper" | "set_magnet_handler", args?: Record<string, unknown>) {
+async function settingsCall(cmd: "pick_wallpaper" | "set_magnet_handler" | "set_behavior", args?: Record<string, unknown>) {
   if (!inTauri) return notify("this needs the app window", "var(--yellow)");
   try {
     const v = fromView(await invoke<SettingsView>(cmd, args));
     const { imageUrl, set } = useStore.getState();
     if (cmd === "set_magnet_handler") set({ magnetHandler: v.magnetHandler });
+    else if (cmd === "set_behavior") set({ closeToTray: v.closeToTray, notifications: v.notifications });
     else if (v.imageUrl !== imageUrl) set({ imageUrl: v.imageUrl, wallpaper: "image" });
   } catch (e) {
     notify(errorText(e), "var(--red)");
@@ -98,8 +99,8 @@ export function Settings() {
   const theme = useStore((s) => s.theme);
   const accent = useStore((s) => s.accent);
   const magnetHandler = useStore((s) => s.magnetHandler);
-  const source = useStore((s) => s.source);
-  const mascot = useStore((s) => s.mascot);
+  const closeToTray = useStore((s) => s.closeToTray);
+  const notifications = useStore((s) => s.notifications);
   const dl = useStore((s) => s.dl);
   const perFile = dl?.per_file ?? 8;
   const cap = dl?.cap ?? 16;
@@ -190,6 +191,14 @@ export function Settings() {
         </Group>
         </div>
         <div style={column}>
+        <Group tag="closing the window">
+          <Choice options={[["tray", "keep downloading in the tray"], ["quit", "always quit"]]} value={closeToTray ? "tray" : "quit"} onPick={(v) => settingsCall("set_behavior", { closeToTray: v === "tray", notifications })} />
+          <span className="muted">with nothing downloading, closing always quits · the tray icon shows the speed and can pause, resume or quit</span>
+        </Group>
+        <Group tag="notifications">
+          <Check on={notifications} label="notify when a torrent is saved or a download fails" onToggle={() => settingsCall("set_behavior", { closeToTray, notifications: !notifications })} />
+          <span className="muted">not while the window is in front</span>
+        </Group>
         <Group tag="startup intro">
           <Check on={introOn} label="play the intro at start" onToggle={() => set({ introOn: !introOn })} />
           <span className="muted">skipped when windows asks for reduced motion</span>
@@ -204,11 +213,6 @@ export function Settings() {
           <Line label="shell">tauri 2 + rust</Line>
           <span className="muted">unofficial client, not affiliated with TorBox</span>
           <span className="muted">source-available, free for noncommercial use</span>
-        </Group>
-        <Group tag="preview · temporary">
-          <Line label="data"><Choice options={[["fixtures", "sample"], ["account", "account"]]} value={source} onPick={(v) => set(v === "account" && !signedIn ? { source: v, screen: "signin" } : { source: v })} /></Line>
-          <Line label="mascot"><Choice options={(["auto", "idle", "downloading", "done", "error", "sleeping"] as (MascotState | "auto")[]).map((m) => [m, m])} value={mascot} onPick={(m) => set({ mascot: m })} /></Line>
-          <span className="muted">temporary, goes away once the look is approved · sample data and a fixed mascot face, for looking at the design</span>
         </Group>
         </div>
       </div>

@@ -16,7 +16,6 @@ type State = {
   screen: Screen;
   wallpaper: Wallpaper;
   imageUrl: string;
-  mascot: MascotState | "auto";
   kaomoji: boolean;
   effect: NativeEffect;
   /** Which native effects this Windows version can draw. */
@@ -26,6 +25,9 @@ type State = {
   theme: Theme;
   accent: Accent;
   magnetHandler: boolean;
+  /** Closing the window while downloading keeps the app in the tray; off means closing always quits. */
+  closeToTray: boolean;
+  notifications: boolean;
   /** The text in the add bar on the Downloads screen. A clicked magnet: link lands here. */
   prompt: string;
   introOn: boolean;
@@ -64,7 +66,6 @@ export const useStore = create<State>((set) => ({
   screen: startScreen,
   wallpaper: "scene",
   imageUrl: "",
-  mascot: "auto",
   kaomoji: true,
   effect: "mica",
   effects: { mica: true, acrylic: true },
@@ -73,6 +74,8 @@ export const useStore = create<State>((set) => ({
   theme: "tokyo-night",
   accent: "violet",
   magnetHandler: false,
+  closeToTray: true,
+  notifications: true,
   prompt: "",
   introOn: true,
   intro: playIntro ? "playing" : "off",
