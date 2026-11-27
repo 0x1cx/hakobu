@@ -416,7 +416,7 @@ One `status(messageKey)` function returns the text with or without the kaomoji, 
 2. The startup intro first (look only, shown for review). Then API: sign-in (device flow and pasted key), queue from `mylist`, add by magnet and by .torrent, cached state, remove, retry, stats box.
 3. Downloader: first verify CDN range and connection behavior with one real file, then build ranged downloads, sidecar resume, pause, global cap, file picker, get when ready, journal, safe paths, and the three unit tests.
 4. Settings, kaomoji toggle, accent and theme, wallpaper picker, and the magnet handler.
-5. Polish: tray, notifications, and the journal saved across restarts. Then the release workflow and the pre-publish checklist in section 11.
+5. Polish: tray, notifications, and the journal saved across restarts. Then the release workflow (setup and portable builds, with the portable magnet handler check) and the pre-publish checklist in section 11.
 
 ## 9. Defaults the builder can assume
 
@@ -462,6 +462,9 @@ License:
 - The bundled font keeps its own license file.
 
 Release binaries:
+
+- Each release ships two files: the NSIS setup `.exe` and the bare app `.exe` as a portable build. No MSI: set the bundle targets to `nsis` only.
+- Before the first release, verify the magnet link handler on the portable build: turning the toggle on registers the app at the path it is run from, a clicked link reaches the running app, moving or deleting the portable file leaves no broken handler behind once the toggle is turned off, and the setup build and the portable build do not fight over the registration when both are present.
 
 - Rust binaries embed build-machine paths, which include the Windows user name. Release builds are made only by GitHub Actions on a version tag, never uploaded from a local machine.
 - Builds are unsigned at first. The README says Windows SmartScreen will warn, and why.
