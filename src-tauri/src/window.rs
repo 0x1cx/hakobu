@@ -24,6 +24,7 @@ fn set_bounds(win: &WebviewWindow, x: i32, y: i32, w: i32, h: i32, border: (i32,
 /// Grows or shrinks the window around its center to the given inner size (logical pixels) over `ms`.
 #[tauri::command]
 pub async fn resize_window(window: WebviewWindow, width: f64, height: f64, ms: u64) {
+    let (width, height, ms) = (width.clamp(200.0, 16384.0), height.clamp(200.0, 16384.0), ms.min(2000));
     let (Ok(scale), Ok(pos), Ok(outer), Ok(inner)) = (window.scale_factor(), window.outer_position(), window.outer_size(), window.inner_size()) else {
         return;
     };

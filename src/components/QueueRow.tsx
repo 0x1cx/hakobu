@@ -87,7 +87,7 @@ const actions: Record<string, (item: QueueItem, live: boolean) => void> = {
   resume: (item) => resumeTorrent(item.id),
   open: (item) => openDownload(item.id),
   retry,
-  get: (item) => getFiles(item.id, item.name, item.files.flatMap((f) => (f.id == null ? [] : [{ id: f.id, path: f.path ?? f.name, size: f.size, infected: f.infected }]))),
+  get: (item) => getFiles(item.id, item.name, item.files.flatMap((f) => (f.id == null ? [] : [{ id: f.id, path: f.path ?? f.name, size: f.size }]))),
 };
 
 export function QueueRow({ item, selected, kaomoji, live, onSelect }: Props) {

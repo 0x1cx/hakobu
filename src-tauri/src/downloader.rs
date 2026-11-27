@@ -5,9 +5,9 @@
 
 use crate::api::ApiError;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
-use std::io::SeekFrom;
+use std::io::{self, ErrorKind, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,6 +25,8 @@ pub type Links = Arc<dyn Fn(i64, i64) -> LinkFuture + Send + Sync>;
 /// Bytes gathered in memory before each write, so a written chunk is always counted whole.
 const WRITE_BUF: usize = if cfg!(test) { 64 << 10 } else { 1 << 20 };
 const RETRIES: u32 = 3;
+pub const MAX_PER_FILE: usize = 16;
+pub const MAX_CAP: usize = 64;
 
 pub struct Config {
     pub per_file: usize,
@@ -122,11 +124,14 @@ struct Job {
 enum Stop {
     Cancelled,
     Failed(String),
+    /// The server sent bytes of another version of the file than the probe saw.
+    Changed,
 }
 
 enum Attempt {
     Cancelled,
     Expired,
+    Changed,
     Other(String),
 }
 
@@ -178,6 +183,83 @@ fn sidecar_of(path: &Path) -> PathBuf {
     with_ext(path, ".part.json")
 }
 
+fn tmp_of(path: &Path) -> PathBuf {
+    with_ext(path, ".part.json.tmp")
+}
+
+/// Everything a download at `path` puts on disk.
+fn files_of(path: &Path) -> [PathBuf; 4] {
+    [path.to_path_buf(), part_of(path), sidecar_of(path), tmp_of(path)]
+}
+
+/// Windows file names ignore case, so paths are compared folded.
+fn fold(path: &Path) -> String {
+    path.to_string_lossy().to_lowercase()
+}
+
+/// The paths the jobs other than `except` use: the final file, and until it is done the part,
+/// the sidecar and its temp file. Folded, see `fold`.
+fn owned(jobs: &HashMap<Key, Job>, except: Key) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for j in jobs.iter().filter(|(k, _)| **k != except).map(|(_, j)| j) {
+        if j.rec.state == State::Done {
+            out.insert(fold(&j.rec.path));
+        } else {
+            out.extend(files_of(&j.rec.path).iter().map(|p| fold(p)));
+        }
+    }
+    out
+}
+
+/// Tries `act` on `path`, then on `name (1).ext`, `name (2).ext`... skipping names `taken` refuses,
+/// until `act` does not fail with "already exists". So the file system's own name rules decide.
+fn first_free(path: &Path, taken: impl Fn(&Path) -> bool, mut act: impl FnMut(&Path) -> io::Result<()>) -> io::Result<PathBuf> {
+    let mut tried: Vec<PathBuf> = Vec::new();
+    loop {
+        let p = free_name(path, |p| taken(p) || tried.iter().any(|t| t == p));
+        match act(&p) {
+            Ok(()) => return Ok(p),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => tried.push(p),
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Renames without ever replacing `to`: fails with "already exists" instead.
+fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
+    match std::fs::hard_link(from, to) {
+        Ok(()) => std::fs::remove_file(from),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(e),
+        // shortcut: file systems without hard links (FAT, exFAT) fall back to a checked rename, which
+        // only another program writing the same name in the same instant could race.
+        Err(_) if to.exists() => Err(ErrorKind::AlreadyExists.into()),
+        Err(_) => std::fs::rename(from, to),
+    }
+}
+
+/// Segments that cover 0 to `size` in order, with no gap or overlap, each done within its length.
+fn valid(segments: &[Segment], size: u64) -> bool {
+    let mut at = 0;
+    for s in segments {
+        if s.start != at || s.end <= s.start || s.done > s.end - s.start {
+            return false;
+        }
+        at = s.end;
+    }
+    !segments.is_empty() && at == size
+}
+
+/// The total from `Content-Range: bytes <from>-<to>/<total>`.
+fn total(headers: &reqwest::header::HeaderMap) -> Option<u64> {
+    headers.get(reqwest::header::CONTENT_RANGE)?.to_str().ok()?.rsplit('/').next()?.trim().parse().ok()
+}
+
+/// `ETag`, or else `Last-Modified`.
+fn validator(headers: &reqwest::header::HeaderMap) -> Option<String> {
+    let get = |n| headers.get(n).and_then(|v: &reqwest::header::HeaderValue| v.to_str().ok()).map(str::to_string);
+    get(reqwest::header::ETAG).or_else(|| get(reqwest::header::LAST_MODIFIED))
+}
+
 /// `name.ext`, then `name (1).ext`, `name (2).ext`... until `taken` says no.
 fn free_name(path: &Path, taken: impl Fn(&Path) -> bool) -> PathBuf {
     if !taken(path) {
@@ -218,6 +300,9 @@ struct Run {
     key: Key,
     part: PathBuf,
     ranged: bool,
+    /// What the probe saw. Every ranged answer must match it, so a file never mixes two versions.
+    size: u64,
+    validator: Option<String>,
     link: Link,
     segments: Vec<(u64, u64, AtomicU64)>,
     done: Arc<AtomicU64>,
@@ -231,17 +316,21 @@ impl Downloader {
             .http1_only()
             .user_agent(concat!("TorBoxClient/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(20))
-            .read_timeout(Duration::from_secs(30));
+            .read_timeout(Duration::from_secs(30))
+            // The link is a bearer secret: redirects stay on https and it is never sent on as a Referer.
+            .referer(false)
+            .redirect(reqwest::redirect::Policy::custom(|a| if a.url().scheme() == "https" && a.previous().len() < 10 { a.follow() } else { a.stop() }));
         // The tests talk to 127.0.0.1, which a system proxy must not intercept.
         let builder = if cfg!(test) { builder.no_proxy() } else { builder };
+        let cap = cap.clamp(1, MAX_CAP);
         Arc::new(Downloader {
             http: builder.build().expect("download client"),
             links,
-            per_file: AtomicU64::new(cfg.per_file.max(1) as u64),
+            per_file: AtomicU64::new(cfg.per_file.clamp(1, MAX_PER_FILE) as u64),
             min_segment: cfg.min_segment,
             backoff: cfg.backoff,
-            sem: Arc::new(Semaphore::new(cap.max(1))),
-            cap: Mutex::new(cap.max(1)),
+            sem: Arc::new(Semaphore::new(cap)),
+            cap: Mutex::new(cap),
             jobs: Mutex::new(HashMap::new()),
             events,
             today: Mutex::new((local_day(), 0)),
@@ -249,12 +338,12 @@ impl Downloader {
     }
 
     pub fn set_per_file(&self, n: usize) {
-        self.per_file.store(n.max(1) as u64, Ordering::Relaxed);
+        self.per_file.store(n.clamp(1, MAX_PER_FILE) as u64, Ordering::Relaxed);
     }
 
     /// Changes the global connection cap. Lowering it takes effect as running connections finish.
     pub fn set_cap(&self, n: usize) {
-        let n = n.max(1);
+        let n = n.clamp(1, MAX_CAP);
         let old = std::mem::replace(&mut *self.cap.lock().unwrap(), n);
         if n > old {
             self.sem.add_permits(n - old);
@@ -311,7 +400,7 @@ impl Downloader {
             }
             let done = match rec.state {
                 State::Done => rec.size,
-                _ => read_sidecar(&rec.path).map(|s| s.segments.iter().map(|g| g.done).sum()).unwrap_or(0),
+                _ => read_sidecar(&rec.path).filter(|s| valid(&s.segments, s.size)).map(|s| s.segments.iter().map(|g| g.done).sum()).unwrap_or(0),
             };
             let key = (rec.torrent_id, rec.file_id);
             jobs.insert(key, Job { rec, done: Arc::new(AtomicU64::new(done)), connections: 0, cancel: None, task: None, running: false, run: 0, samples: VecDeque::new() });
@@ -369,7 +458,8 @@ impl Downloader {
     }
 
     /// Starts a file, or resumes it if it is already known and not running. `path` is the
-    /// safe target path (see paths.rs); a free name is chosen next to it if it is taken.
+    /// safe target path (see paths.rs); a free name is chosen next to it if it is taken, and
+    /// claimed by creating its part file before any other job can pick it.
     pub async fn add(self: &Arc<Self>, torrent_id: i64, torrent_name: &str, file_id: i64, name: &str, path: PathBuf, size: u64) {
         let key = (torrent_id, file_id);
         let known = self.jobs.lock().unwrap().get(&key).map(|j| j.rec.state);
@@ -378,16 +468,33 @@ impl Downloader {
             Some(State::Paused | State::Failed) => return self.resume(torrent_id, file_id).await,
             _ => {}
         }
-        {
+        let claimed = {
             let mut jobs = self.jobs.lock().unwrap();
-            let busy: Vec<PathBuf> = jobs.values().filter(|j| j.rec.state != State::Done).map(|j| j.rec.path.clone()).collect();
+            let owned = owned(&jobs, key);
+            let mine = |p: &Path| files_of(p).iter().all(|f| !owned.contains(&fold(f)));
             // A part file left from an earlier run of this same file is picked up again.
-            let ours = read_sidecar(&path).is_some_and(|s| s.torrent_id == torrent_id && s.file_id == file_id);
-            let path = if ours && !path.exists() { path } else { free_name(&path, |p| p.exists() || part_of(p).exists() || busy.iter().any(|b| b == p)) };
-            let rec = Record { torrent_id, file_id, torrent_name: torrent_name.into(), name: name.into(), path, size, state: State::Queued, error: None, done_at: None };
+            let ours = mine(&path) && !path.exists() && read_sidecar(&path).is_some_and(|s| s.torrent_id == torrent_id && s.file_id == file_id);
+            let claimed = if ours {
+                Ok(path.clone())
+            } else {
+                // Taken: anything of it on disk, or any of its paths in use by another job.
+                let taken = |p: &Path| !mine(p) || files_of(p).iter().any(|f| f.exists());
+                path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| first_free(&path, taken, |p| std::fs::OpenOptions::new().write(true).create_new(true).open(part_of(p)).map(drop)))
+            };
+            let (path, state, error) = match &claimed {
+                Ok(p) => (p.clone(), State::Queued, None),
+                Err(_) => (path, State::Failed, Some("could not create the part file".to_string())),
+            };
+            let rec = Record { torrent_id, file_id, torrent_name: torrent_name.into(), name: name.into(), path, size, state, error, done_at: None };
             jobs.insert(key, Job { rec, done: Arc::new(AtomicU64::new(0)), connections: 0, cancel: None, task: None, running: false, run: 0, samples: VecDeque::new() });
+            claimed.is_ok()
+        };
+        if claimed {
+            self.start(key);
+        } else {
+            self.note("warn", format!("{name} failed: could not create the part file"));
+            self.changed();
         }
-        self.start(key);
     }
 
     fn start(self: &Arc<Self>, key: Key) {
@@ -405,11 +512,23 @@ impl Downloader {
         let run = job.run;
         let me = self.clone();
         job.task = Some(tokio::spawn(async move {
-            let result = me.fetch(key, &cancel).await;
+            let mut result = me.fetch(key, &cancel).await;
+            // A file that changed on the server mid-download starts over once, with a fresh link.
+            if matches!(result, Err(Stop::Changed)) && me.requeue(key) {
+                result = me.fetch(key, &cancel).await;
+            }
             me.finish(key, run, result);
         }));
         drop(jobs);
         self.changed();
+    }
+
+    /// Back to queued for a second fetch, unless it was paused or removed meanwhile.
+    fn requeue(&self, key: Key) -> bool {
+        let mut jobs = self.jobs.lock().unwrap();
+        let Some(j) = jobs.get_mut(&key).filter(|j| j.rec.state == State::Saving) else { return false };
+        j.rec.state = State::Queued;
+        true
     }
 
     fn finish(&self, key: Key, run: u64, result: Result<(), Stop>) {
@@ -427,7 +546,8 @@ impl Downloader {
                     job.rec.state = State::Paused;
                 }
             }
-            Err(Stop::Failed(why)) => {
+            Err(stop @ (Stop::Failed(_) | Stop::Changed)) => {
+                let why = if let Stop::Failed(why) = stop { why } else { "the file kept changing on the server".into() };
                 job.rec.state = State::Failed;
                 let _ = self.events.send(Event::Journal("warn", format!("{} failed: {why}", job.rec.name)));
                 job.rec.error = Some(why);
@@ -468,7 +588,8 @@ impl Downloader {
         self.start(key);
     }
 
-    /// Forgets a download. With `delete_files`, also deletes its part file, sidecar and finished file.
+    /// Forgets a download. With `delete_files`, also deletes its finished file, or until it is done its
+    /// part file and sidecar. A path another job uses now is left alone.
     pub async fn remove(&self, torrent_id: i64, file_id: i64, delete_files: bool) {
         let job = self.jobs.lock().unwrap().remove(&(torrent_id, file_id));
         let Some(mut job) = job else { return };
@@ -479,10 +600,11 @@ impl Downloader {
             let _ = t.await;
         }
         if delete_files {
-            let _ = std::fs::remove_file(part_of(&job.rec.path));
-            let _ = std::fs::remove_file(sidecar_of(&job.rec.path));
-            if job.rec.state == State::Done {
-                let _ = std::fs::remove_file(&job.rec.path);
+            let owned = owned(&self.jobs.lock().unwrap(), (torrent_id, file_id));
+            let [path, part, sidecar, tmp] = files_of(&job.rec.path);
+            let mine = if job.rec.state == State::Done { vec![path] } else { vec![part, sidecar, tmp] };
+            for p in mine.iter().filter(|p| !owned.contains(&fold(p))) {
+                let _ = std::fs::remove_file(p);
             }
         }
         self.changed();
@@ -492,8 +614,12 @@ impl Downloader {
         self.jobs.lock().unwrap().keys().filter(|k| k.0 == torrent_id).map(|k| k.1).collect()
     }
 
-    async fn link(&self, key: Key) -> Result<String, Stop> {
-        (self.links)(key.0, key.1).await.map_err(|e| Stop::Failed(format!("no download link: {}", e.detail)))
+    /// A fresh link, given up as soon as the run is cancelled, so pause and remove never wait on the API.
+    async fn link(&self, key: Key, cancel: &CancellationToken) -> Result<String, Stop> {
+        tokio::select! {
+            r = (self.links)(key.0, key.1) => r.map_err(|e| Stop::Failed(format!("no download link: {}", e.detail))),
+            _ = cancel.cancelled() => Err(Stop::Cancelled),
+        }
     }
 
     async fn backoff(&self, failures: u32, cancel: &CancellationToken) -> Result<(), Stop> {
@@ -511,13 +637,12 @@ impl Downloader {
             _ = cancel.cancelled() => return Err(Attempt::Cancelled),
         };
         let status = res.status().as_u16();
-        let header = |n: reqwest::header::HeaderName| res.headers().get(n).and_then(|v| v.to_str().ok()).map(str::to_string);
-        let validator = header(reqwest::header::ETAG).or_else(|| header(reqwest::header::LAST_MODIFIED));
+        let validator = validator(res.headers());
         match status {
             401 | 403 | 410 => Err(Attempt::Expired),
             206 => {
                 // `Content-Range: bytes 0-0/<total>` gives the size.
-                let size = header(reqwest::header::CONTENT_RANGE).and_then(|r| r.rsplit('/').next().and_then(|t| t.trim().parse::<u64>().ok()));
+                let size = total(res.headers());
                 match size {
                     Some(s) if s > 0 => Ok(Probe { ranged: true, size: Some(s), validator }),
                     _ => Ok(Probe { ranged: false, size: None, validator }),
@@ -537,7 +662,7 @@ impl Downloader {
         let part = part_of(&path);
 
         // Get a link and probe it, as one connection under the global cap.
-        let mut url = self.link(key).await?;
+        let mut url = self.link(key, cancel).await?;
         let mut link_gen = 0;
         let probe = {
             let _permit = tokio::select! {
@@ -550,9 +675,10 @@ impl Downloader {
                 match self.probe(&url, cancel).await {
                     Ok(p) => break p,
                     Err(Attempt::Cancelled) => return Err(Stop::Cancelled),
+                    Err(Attempt::Changed) => return Err(Stop::Changed),
                     Err(Attempt::Expired) if !refreshed => {
                         refreshed = true;
-                        url = self.link(key).await?;
+                        url = self.link(key, cancel).await?;
                         link_gen += 1;
                     }
                     Err(Attempt::Expired) => return Err(Stop::Failed("the download link was refused".into())),
@@ -573,16 +699,19 @@ impl Downloader {
         let size = probe.size.unwrap_or(size_hint);
         let old = read_sidecar(&path);
         let had_part = old.is_some();
-        let fits = |s: &Sidecar| probe.ranged && s.torrent_id == key.0 && s.file_id == key.1 && s.size == size && s.validator == probe.validator && std::fs::metadata(&part).is_ok_and(|m| m.len() == size);
-        let segments = match old.filter(fits) {
+        let fits = |s: &Sidecar| probe.ranged && s.torrent_id == key.0 && s.file_id == key.1 && s.size == size && s.validator == probe.validator && valid(&s.segments, size) && std::fs::metadata(&part).is_ok_and(|m| m.len() == size);
+        let old = old.filter(fits);
+        // The part path was claimed for this job in `add`, so opening it never takes another job's file.
+        // It is never truncated here: a restart rewrites every byte, and `set_len` fixes the length.
+        let disk = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(&part).map_err(|_| Stop::Failed("could not create the part file".into()))?;
+        let segments = match old {
             Some(s) => s.segments,
             None => {
                 if had_part && probe.ranged {
                     self.note("warn", format!("{name} changed on the server or its part file did not match, starting it over"));
                 }
-                let f = std::fs::File::create(&part).map_err(|_| Stop::Failed("could not create the part file".into()))?;
                 if probe.ranged {
-                    f.set_len(size).map_err(|_| Stop::Failed("not enough room for the file".into()))?;
+                    disk.set_len(size).map_err(|_| Stop::Failed("not enough room for the file".into()))?;
                     split(size, self.per_file.load(Ordering::Relaxed) as usize, self.min_segment)
                 } else {
                     // shortcut: the size is unknown here, so the single segment is open-ended.
@@ -595,6 +724,8 @@ impl Downloader {
             key,
             part: part.clone(),
             ranged: probe.ranged,
+            size,
+            validator: probe.validator.clone(),
             link: Link { url: tokio::sync::Mutex::new((url, link_gen)) },
             segments: segments.iter().map(|s| (s.start, s.end, AtomicU64::new(s.done))).collect(),
             done: Arc::new(AtomicU64::new(segments.iter().map(|s| s.done).sum())),
@@ -626,9 +757,14 @@ impl Downloader {
             segments: run.segments.iter().map(|(s, e, d)| Segment { start: *s, end: *e, done: d.load(Ordering::Relaxed) }).collect(),
         };
         let write_sidecar = |run: &Run| {
+            let side = sidecar(run);
+            // The counted bytes reach the disk before a sidecar claims them, even after a power loss.
+            if disk.sync_data().is_err() {
+                return;
+            }
             // Written next to it and renamed over it, so a crash never leaves half a sidecar.
-            let tmp = with_ext(&path, ".part.json.tmp");
-            if std::fs::write(&tmp, serde_json::to_vec(&sidecar(run)).unwrap_or_default()).is_ok() {
+            let tmp = tmp_of(&path);
+            if std::fs::write(&tmp, serde_json::to_vec(&side).unwrap_or_default()).is_ok() {
                 let _ = std::fs::rename(&tmp, sidecar_of(&path));
             }
         };
@@ -667,6 +803,11 @@ impl Downloader {
         if cancel.is_cancelled() {
             return Err(Stop::Cancelled);
         }
+        if let Err(Stop::Changed) = result {
+            // Without the sidecar the next fetch starts the file over.
+            let _ = std::fs::remove_file(sidecar_of(&path));
+            self.note("warn", format!("{name} changed on the server while saving, starting it over"));
+        }
         result?;
 
         let got = run.done.load(Ordering::Relaxed);
@@ -680,20 +821,24 @@ impl Downloader {
                     return Err(Stop::Failed(format!("size check failed: {got} of {expected} bytes")));
                 }
             }
-            std::fs::OpenOptions::new().write(true).open(&part).and_then(|f| f.set_len(got)).map_err(|_| Stop::Failed("could not finish the part file".into()))?;
+            disk.set_len(got).and_then(|()| disk.sync_data()).map_err(|_| Stop::Failed("could not finish the part file".into()))?;
         }
+        drop(disk);
         // Never overwrite: a file that appeared meanwhile keeps its name and this one gets ` (1)`.
-        let target = free_name(&path, |p| p.exists());
-        std::fs::rename(&part, &target).map_err(|_| Stop::Failed("could not rename the finished file".into()))?;
-        let _ = std::fs::remove_file(sidecar_of(&path));
-        {
+        // Chosen and renamed under the jobs lock, so two jobs finishing at once never pick one name.
+        let target = {
             let mut jobs = self.jobs.lock().unwrap();
+            let owned = owned(&jobs, key);
+            let target = first_free(&path, |p| p.exists() || owned.contains(&fold(p)), |p| rename_new(&part, p)).map_err(|_| Stop::Failed("could not rename the finished file".into()))?;
             if let Some(j) = jobs.get_mut(&key) {
                 j.rec.path = target.clone();
                 j.rec.size = got;
                 j.rec.done_at = Some(now_ms());
             }
-        }
+            target
+        };
+        let _ = std::fs::remove_file(sidecar_of(&path));
+        let _ = std::fs::remove_file(tmp_of(&path));
         let how = if probe.ranged { format!(" · {n} {}", if n == 1 { "connection" } else { "connections" }) } else { " · one connection".into() };
         self.note("done", format!("{} saved{how}", file_name(&target)));
         Ok(())
@@ -723,11 +868,12 @@ impl Downloader {
                 Ok(()) if !run.ranged || start + done.load(Ordering::Relaxed) >= *end => return Ok(()),
                 Ok(()) => failures = if done.load(Ordering::Relaxed) > before { 1 } else { failures + 1 },
                 Err(Attempt::Cancelled) => return Err(Stop::Cancelled),
+                Err(Attempt::Changed) => return Err(Stop::Changed),
                 Err(Attempt::Expired) if !refreshed => {
                     refreshed = true;
                     let mut link = run.link.url.lock().await;
                     if link.1 == link_gen {
-                        *link = (self.link(run.key).await?, link_gen + 1);
+                        *link = (self.link(run.key, &run.cancel).await?, link_gen + 1);
                     }
                     continue;
                 }
@@ -768,6 +914,10 @@ impl Downloader {
             let range = res.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v| v.to_str().ok()).unwrap_or("");
             if status != 206 || !range.starts_with(&format!("bytes {from}-")) {
                 return Err(Attempt::Other(format!("the server answered {status} to a range request")));
+            }
+            // The same file the probe saw: the same total, and the same validator when it had one.
+            if total(res.headers()) != Some(run.size) || (run.validator.is_some() && validator(res.headers()) != run.validator) {
+                return Err(Attempt::Changed);
             }
         } else if status != 200 {
             return Err(Attempt::Other(format!("the server answered {status}")));
@@ -833,7 +983,7 @@ pub fn size_text(bytes: u64) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::collections::HashSet;
     use std::sync::atomic::AtomicUsize;
@@ -876,13 +1026,15 @@ mod tests {
         expired: Mutex<HashSet<String>>,
         fail: bool,
         slow: bool,
+        /// The total that answers other than the probe report in `Content-Range`, as if the file changed.
+        stream_total: Option<u64>,
         active: AtomicUsize,
         max_active: AtomicUsize,
     }
 
     impl Server {
         fn new(data: Vec<u8>) -> Self {
-            Server { data, ranges: true, etag: Mutex::new("\"v1\"".into()), expired: Mutex::new(HashSet::new()), fail: false, slow: false, active: AtomicUsize::new(0), max_active: AtomicUsize::new(0) }
+            Server { data, ranges: true, etag: Mutex::new("\"v1\"".into()), expired: Mutex::new(HashSet::new()), fail: false, slow: false, stream_total: None, active: AtomicUsize::new(0), max_active: AtomicUsize::new(0) }
         }
     }
 
@@ -934,6 +1086,7 @@ mod tests {
             let (a, b) = r.split_once('-').unwrap();
             let a: u64 = a.parse().unwrap();
             let b: u64 = b.parse::<u64>().unwrap_or(total - 1).min(total - 1);
+            let total = if probe { total } else { srv.stream_total.unwrap_or(total) };
             ("206 Partial Content", &srv.data[a as usize..=b as usize], format!("Content-Range: bytes {a}-{b}/{total}\r\n"))
         } else {
             ("200 OK", &srv.data[..], String::new())
@@ -1197,6 +1350,270 @@ mod tests {
         r.wait("some bytes", |v| v[0].done > 0).await;
         r.dl.remove(1, 10, true).await;
         assert!(r.dl.views().is_empty());
-        assert!(!tmp.0.join("f.bin.part").exists() && !tmp.0.join("f.bin.part.json").exists());
+        assert!(!tmp.0.join("f.bin.part").exists() && !tmp.0.join("f.bin.part.json").exists() && !tmp.0.join("f.bin.part.json.tmp").exists());
+    }
+
+    /// The final paths of all downloads, as file names.
+    fn names(dl: &Downloader) -> Vec<String> {
+        dl.views().iter().map(|v| file_name(Path::new(&v.path))).collect()
+    }
+
+    /// The names in a folder, sorted.
+    fn listing(dir: &Path) -> Vec<String> {
+        let mut out: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        out.sort();
+        out
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn names_that_differ_only_by_case_get_their_own_files() {
+        let tmp = Temp::new("case");
+        let src = data(1024 * KB);
+        let base = serve(Arc::new(Server { slow: true, ..Server::new(src.clone()) })).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut r = rig(&base, &calls, cfg(2), 16);
+        r.dl.add(1, "t", 10, "Movie.bin", tmp.0.join("Movie.bin"), 0).await;
+        r.dl.add(1, "t", 11, "movie.bin", tmp.0.join("movie.bin"), 0).await;
+        r.wait("both done", |v| v.len() == 2 && v.iter().all(|j| j.state == State::Done)).await;
+        assert_eq!(names(&r.dl), ["Movie.bin", "movie (1).bin"]);
+        for v in r.dl.views() {
+            assert_eq!(std::fs::read(&v.path).unwrap(), src);
+        }
+        assert_eq!(listing(&tmp.0).len(), 2);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_named_like_a_part_file_survives() {
+        let src = data(1024 * KB);
+        let base = serve(Arc::new(Server::new(src.clone()))).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+
+        // `foo.part` finishes first, then `foo` must not take it as its part file.
+        let tmp = Temp::new("foopart");
+        let mut r = rig(&base, &calls, cfg(2), 16);
+        r.dl.add(1, "t", 11, "foo.part", tmp.0.join("foo.part"), 0).await;
+        r.wait("foo.part done", all(State::Done)).await;
+        r.dl.add(1, "t", 10, "foo", tmp.0.join("foo"), 0).await;
+        r.wait("both done", |v| v.len() == 2 && v.iter().all(|j| j.state == State::Done)).await;
+        assert_eq!(std::fs::read(tmp.0.join("foo.part")).unwrap(), src);
+        assert_eq!(listing(&tmp.0), ["foo (1)", "foo.part"]);
+        assert_eq!(std::fs::read(tmp.0.join("foo (1)")).unwrap(), src);
+        drop(tmp);
+
+        // Both at once.
+        let tmp = Temp::new("foopart-both");
+        let mut r = rig(&base, &calls, cfg(2), 16);
+        r.dl.add(1, "t", 10, "foo", tmp.0.join("foo"), 0).await;
+        r.dl.add(1, "t", 11, "foo.part", tmp.0.join("foo.part"), 0).await;
+        r.wait("both done", |v| v.len() == 2 && v.iter().all(|j| j.state == State::Done)).await;
+        let got = listing(&tmp.0);
+        assert_eq!(got.len(), 2, "{got:?}");
+        for name in got {
+            assert_eq!(std::fs::read(tmp.0.join(name)).unwrap(), src);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_stray_sidecar_is_not_replaced() {
+        let tmp = Temp::new("stray");
+        let src = data(512 * KB);
+        std::fs::write(tmp.0.join("f.bin.part.json"), b"keep me").unwrap();
+        let base = serve(Arc::new(Server::new(src.clone()))).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut r = rig(&base, &calls, cfg(2), 16);
+        r.dl.add(1, "t", 10, "f.bin", tmp.0.join("f.bin"), 0).await;
+        r.wait("done", all(State::Done)).await;
+        assert_eq!(std::fs::read(tmp.0.join("f.bin.part.json")).unwrap(), b"keep me");
+        assert_eq!(std::fs::read(tmp.0.join("f (1).bin")).unwrap(), src);
+    }
+
+    #[test]
+    fn rename_new_never_replaces() {
+        let tmp = Temp::new("rename");
+        let (a, b, c) = (tmp.0.join("a"), tmp.0.join("b"), tmp.0.join("c"));
+        std::fs::write(&a, b"new").unwrap();
+        std::fs::write(&b, b"old").unwrap();
+        assert_eq!(rename_new(&a, &b).unwrap_err().kind(), ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&b).unwrap(), b"old");
+        rename_new(&a, &c).unwrap();
+        assert_eq!(std::fs::read(&c).unwrap(), b"new");
+        assert!(!a.exists());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_that_appears_while_saving_is_kept() {
+        let tmp = Temp::new("appears");
+        let src = data(2048 * KB);
+        let base = serve(Arc::new(Server { slow: true, ..Server::new(src.clone()) })).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut r = rig(&base, &calls, cfg(2), 16);
+        r.dl.add(1, "t", 10, "f.bin", tmp.0.join("f.bin"), 0).await;
+        r.wait("some bytes", |v| v[0].done > 0).await;
+        std::fs::write(tmp.0.join("f.bin"), b"keep me").unwrap();
+        r.wait("done", all(State::Done)).await;
+        assert_eq!(std::fs::read(tmp.0.join("f.bin")).unwrap(), b"keep me");
+        assert_eq!(std::fs::read(tmp.0.join("f (1).bin")).unwrap(), src);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn remove_leaves_paths_another_job_uses() {
+        let tmp = Temp::new("remove-other");
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut r = rig("http://127.0.0.1:9", &calls, cfg(2), 16);
+        let path = tmp.0.join("f.bin");
+        let rec = |file_id, state| Record { torrent_id: 1, file_id, torrent_name: "t".into(), name: "f.bin".into(), path: path.clone(), size: 3, state, error: None, done_at: None };
+        // An older finished download and a newer unfinished one that share a name.
+        r.dl.restore(vec![rec(10, State::Done), rec(11, State::Paused)]);
+        for p in files_of(&path) {
+            std::fs::write(p, b"x").unwrap();
+        }
+        r.dl.remove(1, 10, true).await;
+        assert_eq!(listing(&tmp.0).len(), 4, "the finished file's path is the other job's final file");
+        r.dl.remove(1, 11, true).await;
+        assert_eq!(listing(&tmp.0), ["f.bin"], "an unfinished job deletes only its part, sidecar and temp file");
+        r.wait("empty", |v| v.is_empty()).await;
+    }
+
+    /// Answers every request with `reply` and counts them. Shared with the API client tests.
+    pub(crate) async fn http(reply: String) -> (String, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let count = hits.clone();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let (reply, count) = (reply.clone(), count.clone());
+                tokio::spawn(async move {
+                    let mut head = Vec::new();
+                    let mut byte = [0u8; 1];
+                    while !head.ends_with(b"\r\n\r\n") {
+                        if sock.read(&mut byte).await.unwrap_or(0) == 0 {
+                            return;
+                        }
+                        head.push(byte[0]);
+                    }
+                    count.fetch_add(1, Ordering::SeqCst);
+                    let _ = sock.write_all(reply.as_bytes()).await;
+                    let _ = sock.shutdown().await;
+                });
+            }
+        });
+        (format!("http://{addr}"), hits)
+    }
+
+    /// A server that redirects everything to `to`.
+    pub(crate) async fn redirect_to(to: &str) -> String {
+        http(format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")).await.0
+    }
+
+    pub(crate) async fn sink() -> (String, Arc<AtomicUsize>) {
+        http("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".into()).await
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn download_client_follows_no_redirect_off_https() {
+        let tmp = Temp::new("redirect");
+        let (other, hits) = sink().await;
+        let base = redirect_to(&format!("{other}/elsewhere")).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut r = rig(&base, &calls, cfg(2), 16);
+        r.dl.add(1, "t", 10, "f.bin", tmp.0.join("f.bin"), 0).await;
+        r.wait("failed", all(State::Failed)).await;
+        assert!(r.dl.views()[0].error.as_deref().unwrap().contains("302"), "{:?}", r.dl.views());
+        assert_eq!(hits.load(Ordering::SeqCst), 0, "the link went to another host");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_new_validator_mid_download_starts_over() {
+        let tmp = Temp::new("midchange");
+        let src = data(4096 * KB);
+        let srv = Arc::new(Server { slow: true, ..Server::new(src.clone()) });
+        let base = serve(srv.clone()).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        // 4 segments on 2 connections: the last two ask only after the change.
+        let mut r = rig(&base, &calls, cfg(4), 2);
+        r.dl.add(1, "t", 10, "f.bin", tmp.0.join("f.bin"), 0).await;
+        r.wait("some bytes", |v| v[0].done > 0).await;
+        *srv.etag.lock().unwrap() = "\"v2\"".into();
+        r.wait("done", all(State::Done)).await;
+        assert!(r.has("warn", "changed on the server while saving"), "{:?}", r.lines);
+        assert_eq!(std::fs::read(tmp.0.join("f.bin")).unwrap(), src);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_new_total_mid_download_fails() {
+        let tmp = Temp::new("total");
+        let src = data(1024 * KB);
+        let base = serve(Arc::new(Server { stream_total: Some(5 * 1024 * KB), ..Server::new(src) })).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut r = rig(&base, &calls, cfg(2), 16);
+        r.dl.add(1, "t", 10, "f.bin", tmp.0.join("f.bin"), 0).await;
+        r.wait("failed", all(State::Failed)).await;
+        assert!(r.dl.views()[0].error.as_deref().unwrap().contains("kept changing"), "{:?}", r.dl.views());
+        assert!(!tmp.0.join("f.bin").exists());
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn sidecar_segments_are_checked() {
+        let g = |start, end, done| Segment { start, end, done };
+        assert!(valid(&split(100, 4, 10), 100));
+        assert!(valid(&[g(0, 50, 50), g(50, 100, 0)], 100));
+        assert!(!valid(&[], 0));
+        assert!(!valid(&[g(0, 50, 51), g(50, 100, 0)], 100), "done past the end");
+        assert!(!valid(&[g(0, 40, 0), g(50, 100, 0)], 100), "gap");
+        assert!(!valid(&[g(0, 60, 0), g(50, 100, 0)], 100), "overlap");
+        assert!(!valid(&[g(50, 100, 0), g(0, 50, 0)], 100), "out of order");
+        assert!(!valid(&[g(0, 50, 0)], 100), "short");
+        assert!(!valid(&[g(0, 0, 0), g(0, 100, 0)], 100), "empty segment");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_malformed_sidecar_starts_over() {
+        let tmp = Temp::new("malformed");
+        let src = data(4096 * KB);
+        let base = serve(Arc::new(Server { slow: true, ..Server::new(src.clone()) })).await;
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut r = rig(&base, &calls, cfg(4), 16);
+        r.dl.add(1, "t", 10, "f.bin", tmp.0.join("f.bin"), 0).await;
+        r.wait("some bytes", |v| v[0].done > 0).await;
+        r.dl.pause(1, 10);
+        let dl = r.dl.clone();
+        r.wait("paused and stopped", move |_| !still_running(&dl)).await;
+        let side = tmp.0.join("f.bin.part.json");
+        let mut saved: Sidecar = serde_json::from_slice(&std::fs::read(&side).unwrap()).unwrap();
+        saved.segments[0].done = saved.segments[0].end + 1;
+        std::fs::write(&side, serde_json::to_vec(&saved).unwrap()).unwrap();
+        r.dl.resume(1, 10).await;
+        r.wait("done", all(State::Done)).await;
+        assert!(r.has("warn", "starting it over"), "{:?}", r.lines);
+        assert_eq!(std::fs::read(tmp.0.join("f.bin")).unwrap(), src);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn pause_and_remove_do_not_wait_on_a_hanging_link() {
+        let tmp = Temp::new("hang");
+        let (tx, rx) = mpsc::unbounded_channel();
+        let hang: Links = Arc::new(|_, _| Box::pin(std::future::pending()));
+        let mut r = Rig { dl: Downloader::new(hang, cfg(2), 16, tx), rx, lines: Vec::new() };
+        r.dl.add(1, "t", 10, "f.bin", tmp.0.join("f.bin"), 0).await;
+        r.dl.pause(1, 10);
+        let dl = r.dl.clone();
+        r.wait("paused and stopped", move |v| v[0].state == State::Paused && !still_running(&dl)).await;
+        r.dl.resume(1, 10).await;
+        tokio::time::timeout(Duration::from_secs(5), r.dl.remove(1, 10, true)).await.expect("remove waited on the link");
+        assert!(r.dl.views().is_empty());
+        assert!(listing(&tmp.0).is_empty(), "{:?}", listing(&tmp.0));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn limits_are_clamped() {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let dl = Downloader::new(links(String::new(), Arc::new(AtomicUsize::new(0))), cfg(usize::MAX), usize::MAX, tx);
+        assert_eq!((*dl.cap.lock().unwrap(), dl.per_file.load(Ordering::Relaxed)), (MAX_CAP, MAX_PER_FILE as u64));
+        dl.set_cap(usize::MAX);
+        dl.set_per_file(0);
+        assert_eq!((*dl.cap.lock().unwrap(), dl.per_file.load(Ordering::Relaxed)), (MAX_CAP, 1));
     }
 }

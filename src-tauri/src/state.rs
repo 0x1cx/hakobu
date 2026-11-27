@@ -47,6 +47,9 @@ impl AppState {
 
     /// Saves picks, downloads and today's byte count to the app state file.
     pub fn save(&self) {
+        // The snapshot is taken inside the lock, so the newest one is always written last.
+        static SAVING: Mutex<()> = Mutex::new(());
+        let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner());
         let saved = crate::settings::Saved { picks: self.picks.lock().unwrap().clone(), downloads: self.dl.records(), today: self.dl.today() };
         crate::settings::save(&self.state_file, &saved);
     }

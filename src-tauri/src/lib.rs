@@ -75,11 +75,12 @@ async fn forward(app: AppHandle, mut rx: UnboundedReceiver<Event>) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .on_webview_event(commands::on_webview_event)
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let settings_file = dir.join("settings.json");
             let state_file = dir.join("state.json");
-            let settings: Settings = settings::load(&settings_file);
+            let settings = settings::load::<Settings>(&settings_file).clamped();
             let saved: Saved = settings::load(&state_file);
             let http = api::client();
             let (tx, rx) = tokio::sync::mpsc::unbounded_channel();

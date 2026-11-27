@@ -24,7 +24,7 @@ export type Progress = { jobs: Job[]; today: number };
 export type Entry = { at: number; kind: JournalKind; text: string };
 export type Pick = { torrent_id: number; torrent_name: string; file_ids: number[] };
 export type DlSettings = { download_dir: string; per_file: number; cap: number };
-export type GetFile = { id: number; path: string; size: number; infected?: boolean };
+export type GetFile = { id: number; path: string; size: number };
 
 const red = "var(--red)";
 
@@ -52,26 +52,13 @@ async function run(cmd: string, args: Record<string, unknown>) {
   }
 }
 
-/** Downloads files of a torrent that is ready on TorBox, after asking about any flagged as infected. */
-export function getFiles(id: number, name: string, files: GetFile[]) {
+/** Downloads files of a torrent that is ready on TorBox. Rust asks in a system dialog about any flagged as infected. */
+export async function getFiles(id: number, name: string, files: GetFile[]) {
   if (sample()) return;
   if (!files.length) return notify("pick at least one file", "var(--yellow)");
   const { set } = useStore.getState();
-  const send = async () => {
-    set({ picks: useStore.getState().picks.filter((p) => p.torrent_id !== id) });
-    await run("get_files", { torrentId: id, torrentName: name, files: files.map((f) => ({ id: f.id, name: f.path, size: f.size })) });
-  };
-  const bad = files.filter((f) => f.infected);
-  if (!bad.length) return send();
-  set({
-    confirm: {
-      title: "flagged as infected",
-      name: bad.length === 1 ? bad[0].path : `${bad.length} files`,
-      text: "torbox marked this as infected. download it anyway?",
-      action: "get anyway",
-      run: send,
-    },
-  });
+  set({ picks: useStore.getState().picks.filter((p) => p.torrent_id !== id) });
+  await run("get_files", { torrentId: id, torrentName: name, files: files.map((f) => ({ id: f.id, name: f.path, size: f.size })) });
 }
 
 /** Keeps the picks; the download starts by itself once TorBox has the torrent ready. No ids means all files. */
