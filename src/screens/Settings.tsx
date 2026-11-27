@@ -69,7 +69,7 @@ const palettes: Record<string, string[]> = {
   mono: ["#ffffff", "#d4d4d8", "#a1a1aa", "#71717a"],
 };
 
-const swatch = (color: string, on: boolean) => ({ width: 24, height: 20, padding: 0, borderRadius: 6, border: "1px solid var(--line)", background: color, flexShrink: 0, boxShadow: on ? "0 0 0 2px var(--bg), 0 0 0 4px var(--text)" : undefined });
+const swatch = (color: string, on: boolean) => ({ width: 22, height: 22, padding: 0, borderRadius: "50%", border: "1px solid var(--line)", background: color, flexShrink: 0, boxShadow: on ? "0 0 0 2px var(--bg), 0 0 0 4px var(--text)" : undefined });
 
 function AccentPicker({ theme, accent, onPick }: { theme: Theme; accent: Accent; onPick: (a: Accent) => void }) {
   const color = accentColor(theme, accent);
@@ -117,7 +117,7 @@ function ThemeGrid({ theme, accent, onPick }: { theme: Theme; accent: Accent; on
             <span style={{ display: "flex", gap: 3 }}>
               {(["red", "yellow", "green", "cyan", "blue", "pink"] as const).map((h) => <span key={h} style={{ width: 7, height: 7, borderRadius: 4, background: c[h] }} />)}
             </span>
-            <span className="ellipsis" style={{ width: "100%" }}>{id === theme ? "● " : ""}{name}</span>
+            <span style={{ lineHeight: 1.25, minHeight: "2.5em" }}>{id === theme ? "● " : ""}{name}</span>
           </button>
         ))}
       </div>
@@ -278,7 +278,7 @@ export function Settings() {
           </div>
         </Group>
         <Group tag="about">
-          <Line label="app">torbox client 0.1.1</Line>
+          <Line label="app">torbox client 0.2.0</Line>
           <Line label="shell">tauri 2 + rust</Line>
           <span className="muted">unofficial client, not affiliated with TorBox</span>
           <span className="muted">source-available, free for noncommercial use</span>

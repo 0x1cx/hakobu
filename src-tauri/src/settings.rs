@@ -44,7 +44,7 @@ pub struct Look {
     pub blur: u32,
     /// Dim overlay strength in percent.
     pub dim: u32,
-    /// `tokyo-night` or `catppuccin-mocha`.
+    /// A theme id from `src/themes.ts`, such as `tokyo-night`. The UI maps an unknown one to its default.
     pub theme: String,
     /// A theme hue name (`violet`, `pink`, `cyan`, `blue`, `green`, `yellow`, `orange`, `red`), which follows the theme, or a `#rrggbb` color, which stays fixed. The UI checks it.
     pub accent: String,
