@@ -43,7 +43,8 @@ function MascotTile() {
   const saving = queue.filter((q) => q.state === "saving").length;
   const fetching = queue.filter((q) => q.state === "fetching").length;
   const asleep = useAsleep(saving + fetching > 0);
-  const state: MascotState = saving ? "downloading" : asleep ? "sleeping" : "idle";
+  const has = (s: string) => queue.some((q) => q.state === s);
+  const state: MascotState = saving ? "downloading" : has("error") ? "error" : asleep ? "sleeping" : has("done") ? "done" : "idle";
   const line = status(mascotStatus[state], kaomoji, saving);
 
   const stats = [
