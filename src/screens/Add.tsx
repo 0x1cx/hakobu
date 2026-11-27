@@ -34,7 +34,7 @@ export function Add() {
   const instant = valid.filter((r) => r.cached).length;
 
   const sendAll = async () => {
-    if (!live) return notify("sample data: switch to the account in the review panel to add magnets", "var(--yellow)");
+    if (!live) return notify("sample data: switch to the account under settings · preview to add magnets", "var(--yellow)");
     setBusy(true);
     const failed: string[] = [];
     let sent = 0;
@@ -55,7 +55,7 @@ export function Add() {
   };
 
   const browse = async () => {
-    if (!live) return notify("sample data: switch to the account in the review panel to add files", "var(--yellow)");
+    if (!live) return notify("sample data: switch to the account under settings · preview to add files", "var(--yellow)");
     addFiles(await invoke<string[]>("pick_torrents"));
   };
 

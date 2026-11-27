@@ -3,7 +3,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Wallpaper } from "./components/Wallpaper";
 import { TopBar } from "./components/TopBar";
-import { ReviewPanel } from "./components/ReviewPanel";
 import { Intro } from "./components/Intro";
 import { Downloads } from "./screens/Downloads";
 import { Add } from "./screens/Add";
@@ -102,7 +101,6 @@ export default function App() {
       <DropHint />
       <ConfirmBox />
       <Notice />
-      <ReviewPanel />
     </div>
   );
 }

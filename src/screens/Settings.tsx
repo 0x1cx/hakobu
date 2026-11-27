@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { getCurrentWindow, Effect } from "@tauri-apps/api/window";
 import { Tile } from "../components/Tile";
 import { AsciiBar } from "../components/AsciiBar";
-import { useStore } from "../store/store";
+import { useStore, type MascotState, type NativeEffect, type Wallpaper } from "../store/store";
 import { status } from "../status";
 import { invoke } from "@tauri-apps/api/core";
 import { errorText, inTauri, notify } from "../api";
@@ -23,13 +24,30 @@ function Group({ tag, children }: { tag: string; children: ReactNode }) {
   );
 }
 
-function Check({ on, label }: { on: boolean; label: string }) {
+function Check({ on, label, onToggle }: { on: boolean; label: string; onToggle?: () => void }) {
   return (
-    <span style={{ display: "flex", gap: 8 }}>
+    <button role="checkbox" aria-checked={on} onClick={onToggle} style={{ display: "flex", gap: 8, padding: 0, border: 0, background: "transparent", color: "var(--text)", fontSize: 12.5, textAlign: "left" }}>
       <span style={{ color: on ? "var(--accent)" : "var(--muted)", fontWeight: 700 }}>{on ? "[x]" : "[ ]"}</span>
       <span className={on ? undefined : "muted"}>{label}</span>
-    </span>
+    </button>
   );
+}
+
+function Choice<T extends string>({ options, value, onPick }: { options: [T, string][]; value: T; onPick: (v: T) => void }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      {options.map(([v, label]) => (
+        <button key={v} className={v === value ? "btn on" : "btn"} onClick={() => onPick(v)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+function applyEffect(effect: NativeEffect) {
+  if (!inTauri) return;
+  const win = getCurrentWindow();
+  if (effect === "none") win.clearEffects();
+  else win.setEffects({ effects: [effect === "mica" ? Effect.Mica : Effect.Acrylic] });
 }
 
 function Stepper({ value }: { value: number }) {
@@ -49,6 +67,17 @@ export function Settings() {
   const introOn = useStore((s) => s.introOn);
   const signedIn = useStore((s) => s.signedIn);
   const set = useStore((s) => s.set);
+  const wallpaper = useStore((s) => s.wallpaper);
+  const imageUrl = useStore((s) => s.imageUrl);
+  const effect = useStore((s) => s.effect);
+  const source = useStore((s) => s.source);
+  const mascot = useStore((s) => s.mascot);
+  const file = useRef<HTMLInputElement>(null);
+
+  const pickWallpaper = (w: Wallpaper) => {
+    if (w === "image" && !imageUrl) return file.current?.click();
+    set({ wallpaper: w });
+  };
 
   const signOut = () =>
     set({
@@ -84,23 +113,35 @@ export function Settings() {
           <span className="muted">files past the cap wait their turn</span>
         </Group>
         <Group tag="wallpaper">
-          <div style={{ display: "flex", gap: 6 }}>
-            <button className="btn on">scene</button>
-            <button className="btn">own image</button>
-            <button className="btn">none</button>
-          </div>
+          <Choice options={[["scene", "scene"], ["image", "own image"], ["none", "none"]]} value={wallpaper} onPick={pickWallpaper} />
+          {wallpaper === "image" && <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => file.current?.click()}>pick another image</button>}
           <span className="muted">none shows the blurred desktop through the glass</span>
+          <input
+            ref={file}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) set({ imageUrl: URL.createObjectURL(f), wallpaper: "image" });
+            }}
+          />
+        </Group>
+        <Group tag="window effect">
+          <Choice options={[["mica", "mica"], ["acrylic", "acrylic"], ["none", "none"]]} value={effect} onPick={(e) => { set({ effect: e }); applyEffect(e); }} />
+          <span className="muted">acrylic blurs the windows behind and may lag while dragging</span>
         </Group>
         <Group tag="glass">
           <Line label="blur"><span><AsciiBar pct={50} color="var(--accent)" /> 20px</span></Line>
           <Line label="dim"><span><AsciiBar pct={30} color="var(--accent)" /> 30%</span></Line>
         </Group>
         <Group tag="startup intro">
-          <Check on={introOn} label="play the intro at start" />
+          <Check on={introOn} label="play the intro at start" onToggle={() => set({ introOn: !introOn })} />
           <span className="muted">skipped when windows asks for reduced motion</span>
+          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => set({ intro: "playing" })}>replay intro</button>
         </Group>
         <Group tag="kaomoji">
-          <Check on={kaomoji} label="kaomoji in status text" />
+          <Check on={kaomoji} label="kaomoji in status text" onToggle={() => set({ kaomoji: !kaomoji })} />
           <span className="muted">e.g. <span style={{ color: "var(--pink)" }}>{sample.kao}</span> {sample.text}</span>
         </Group>
         <Group tag="accent">
@@ -133,6 +174,11 @@ export function Settings() {
           <Line label="shell">tauri 2 + rust</Line>
           <span className="muted">unofficial client, not affiliated with TorBox</span>
           <span className="muted">source-available, free for noncommercial use</span>
+        </Group>
+        <Group tag="preview · temporary">
+          <Line label="data"><Choice options={[["fixtures", "sample"], ["account", "account"]]} value={source} onPick={(v) => set(v === "account" && !signedIn ? { source: v, screen: "signin" } : { source: v })} /></Line>
+          <Line label="mascot"><Choice options={(["auto", "idle", "downloading", "done", "error", "sleeping"] as (MascotState | "auto")[]).map((m) => [m, m])} value={mascot} onPick={(m) => set({ mascot: m })} /></Line>
+          <span className="muted">sample data and a fixed mascot face, for looking at the design</span>
         </Group>
       </div>
     </div>

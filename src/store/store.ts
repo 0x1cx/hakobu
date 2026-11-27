@@ -15,7 +15,6 @@ type State = {
   mascot: MascotState | "auto";
   kaomoji: boolean;
   effect: NativeEffect;
-  review: boolean;
   introOn: boolean;
   intro: IntroPhase;
   selectedId: number;
@@ -34,7 +33,7 @@ type State = {
   set: (patch: Partial<State>) => void;
 };
 
-// Review-only URL switches, e.g. ?screen=settings&review=0, for screenshots in a plain browser.
+// URL switch for screenshots in a plain browser, e.g. ?screen=settings.
 const params = new URLSearchParams(location.search);
 const screens: Screen[] = ["downloads", "add", "cloud", "settings", "signin"];
 const startScreen = screens.find((s) => s === params.get("screen")) ?? "downloads";
@@ -48,7 +47,6 @@ export const useStore = create<State>((set) => ({
   mascot: "auto",
   kaomoji: true,
   effect: "mica",
-  review: params.get("review") !== "0",
   introOn: true,
   intro: playIntro ? "playing" : "off",
   selectedId: 102,
