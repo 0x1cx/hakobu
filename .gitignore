@@ -35,3 +35,8 @@ Thumbs.db
 .gemini/
 .cursor/
 .aider*
+
+# AI working notes, kept local
+CLAUDE.md
+AGENTS.md
+PLAN.md

@@ -1,4 +1,4 @@
-// Ranged multi-connection downloads with a sidecar for resume (PLAN.md section 3, Downloader).
+// Ranged multi-connection downloads with a sidecar for resume.
 //
 // Download links carry a secret, so no URL is ever logged, stored, put in an event, or
 // returned. reqwest errors pass through `without_url()` before their text is used.

@@ -4,7 +4,7 @@ import { useStore } from "../store/store";
 
 const NAME = "torbox-client";
 
-// The startup lockup. Timings follow the plan; the CSS keyframes live in tokens.css.
+// The startup lockup. The CSS keyframes live in tokens.css.
 export function Intro() {
   const set = useStore((s) => s.set);
   const row = useRef<HTMLDivElement>(null);
