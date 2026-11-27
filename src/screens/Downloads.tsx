@@ -115,7 +115,7 @@ export function Downloads() {
           </div>
           <div className="muted" style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", gap: 12, fontSize: 12, padding: "0 4px" }}>
             <span>{queue.length} items · {fmtSize(total)} total</span>
-            <span className="ellipsis">↓ saving · ~ fetching · * cached · ✓ done · ! error</span>
+            <span className="ellipsis">↓ downloading · ~ fetching · * cached · ✓ done · ! error</span>
           </div>
         </Tile>
         <Journal />

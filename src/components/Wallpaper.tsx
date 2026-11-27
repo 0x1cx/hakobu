@@ -1,5 +1,5 @@
 import { useStore } from "../store/store";
-import { effectWorks } from "../look";
+import { wallpaperMode } from "../look";
 
 // The default scene: an original sunset over a small town. Drawn on a 1280x800 canvas and cropped to fill.
 function Scene() {
@@ -78,8 +78,7 @@ export function Wallpaper({ solid }: { solid: boolean }) {
   const imageUrl = useStore((s) => s.imageUrl);
   const effect = useStore((s) => s.effect);
   const effects = useStore((s) => s.effects);
-  // An effect this Windows cannot draw would leave a clear hole, so the scene shows instead.
-  const mode = chosen === "none" && effect !== "none" && !effectWorks(effect, effects) ? "scene" : chosen;
+  const mode = wallpaperMode(chosen, effect, effects);
   // With no wallpaper and no window effect the window would be a clear hole, so paint the base color.
   return (
     <>
