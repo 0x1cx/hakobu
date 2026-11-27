@@ -12,12 +12,6 @@
     "core:window:allow-set-effects",
     "core:window:allow-show",
     "core:window:allow-is-maximized",
-    "core:window:allow-scale-factor",
-    "core:window:allow-inner-size",
-    "core:window:allow-outer-size",
-    "core:window:allow-outer-position",
-    "core:window:allow-set-size",
-    "core:window:allow-set-position",
     "core:window:allow-set-min-size",
     "core:event:allow-listen",
     "core:event:allow-unlisten"

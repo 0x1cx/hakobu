@@ -1,0 +1,47 @@
+use std::time::{Duration, Instant};
+use tauri::WebviewWindow;
+
+// Moves and resizes in one call. Setting the size and the position one after
+// the other shows a frame in between, which reads as a sideways jitter.
+#[cfg(windows)]
+fn set_bounds(win: &WebviewWindow, x: i32, y: i32, w: i32, h: i32, _border: (i32, i32)) {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SetWindowPos(hwnd: *mut std::ffi::c_void, after: *mut std::ffi::c_void, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    }
+    const NO_Z_ORDER_NO_ACTIVATE: u32 = 0x0004 | 0x0010;
+    if let Ok(hwnd) = win.hwnd() {
+        unsafe { SetWindowPos(hwnd.0 as _, std::ptr::null_mut(), x, y, w, h, NO_Z_ORDER_NO_ACTIVATE) };
+    }
+}
+
+#[cfg(not(windows))]
+fn set_bounds(win: &WebviewWindow, x: i32, y: i32, w: i32, h: i32, border: (i32, i32)) {
+    let _ = win.set_size(tauri::PhysicalSize::new(w - border.0, h - border.1));
+    let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
+/// Grows or shrinks the window around its center to the given inner size (logical pixels) over `ms`.
+#[tauri::command]
+pub async fn resize_window(window: WebviewWindow, width: f64, height: f64, ms: u64) {
+    let (Ok(scale), Ok(pos), Ok(outer), Ok(inner)) = (window.scale_factor(), window.outer_position(), window.outer_size(), window.inner_size()) else {
+        return;
+    };
+    let (w0, h0) = (outer.width as f64, outer.height as f64);
+    let (bw, bh) = (w0 - inner.width as f64, h0 - inner.height as f64);
+    let (w1, h1) = (width * scale + bw, height * scale + bh);
+    let (cx, cy) = ((pos.x as f64 + w0 / 2.0).round() as i32, (pos.y as f64 + h0 / 2.0).round() as i32);
+    let start = Instant::now();
+    loop {
+        let t = if ms == 0 { 1.0 } else { (start.elapsed().as_secs_f64() * 1000.0 / ms as f64).min(1.0) };
+        let ease = 1.0 - (1.0 - t).powi(5);
+        // Whole half-sizes keep the center on the same pixel in every step.
+        let half_w = ((w0 + (w1 - w0) * ease) / 2.0).round() as i32;
+        let half_h = ((h0 + (h1 - h0) * ease) / 2.0).round() as i32;
+        set_bounds(&window, cx - half_w, cy - half_h, half_w * 2, half_h * 2, (bw as i32, bh as i32));
+        if t >= 1.0 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(8)).await;
+    }
+}

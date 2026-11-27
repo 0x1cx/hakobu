@@ -62,7 +62,8 @@ export function notify(text: string, color = "var(--text)") {
 
 const ready = (t: Torrent) => t.download_finished && t.download_present;
 
-// Polling (PLAN.md section 3): 5 s with bypass_cache while TorBox is still fetching, else 60 s from its cache.
+// Polling: 5 s while TorBox is still fetching, else 60 s. A visible window always asks with bypass_cache,
+// because TorBox's cached list can be 10 minutes old and would miss changes made on the website.
 let timer = 0;
 let active = false;
 let running = false;
@@ -79,10 +80,9 @@ async function tick() {
     return;
   }
   running = true;
-  const busy = useStore.getState().torrents.some((t) => !t.download_finished) || !useStore.getState().loaded;
   let delay = 60000;
   try {
-    const torrents = await call<Torrent[]>("list_torrents", { bypass: busy && !document.hidden });
+    const torrents = await call<Torrent[]>("list_torrents", { bypass: !document.hidden });
     useStore.getState().set({ torrents, loaded: true });
     if (torrents.some((t) => !t.download_finished) && !document.hidden) delay = 5000;
   } catch (e) {
@@ -102,12 +102,14 @@ const onVisible = () => {
 export function startPolling() {
   active = true;
   document.addEventListener("visibilitychange", onVisible);
+  window.addEventListener("focus", onVisible);
   tick();
   call<Me>("me").then((me) => useStore.getState().set({ me }), () => {});
   return () => {
     active = false;
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener("focus", onVisible);
   };
 }
 
@@ -155,18 +157,26 @@ function rowState(t: Torrent): RowState {
   return s.includes("stalled") || s.includes("error") || s === "missingfiles" ? "error" : "fetching";
 }
 
+// TorBox sends some names with HTML entities in them (&#039;, &rsquo;). A textarea decodes entities without parsing tags.
+const decoder = document.createElement("textarea");
+function plain(s: string) {
+  if (!s.includes("&")) return s;
+  decoder.innerHTML = s;
+  return decoder.value;
+}
+
 function toQueueItem(t: Torrent): QueueItem {
   const prefix = `${t.name}/`;
   return {
     id: t.id,
-    name: t.name,
+    name: plain(t.name),
     state: rowState(t),
     progress: ready(t) ? 100 : pct(t),
     size: t.size,
     seeds: t.seeds,
     eta: Math.round(t.eta),
     reason: t.download_state,
-    files: t.files.map((f) => ({ name: f.name.startsWith(prefix) ? f.name.slice(prefix.length) : f.name, size: f.size, picked: true })),
+    files: t.files.map((f) => ({ name: plain(f.name.startsWith(prefix) ? f.name.slice(prefix.length) : f.name), size: f.size, picked: true })),
   };
 }
 
@@ -190,6 +200,6 @@ export function useData() {
   }
   // The queue shows what TorBox is still fetching, plus what was added in this session.
   const queue = torrents.filter((t) => !ready(t) || added.includes(t.id)).map(toQueueItem);
-  const cloud: CloudItem[] = torrents.map((t) => ({ id: t.id, name: t.name, size: t.size, added: t.created_at.slice(0, 10), cached: ready(t), progress: ready(t) ? 100 : pct(t) }));
+  const cloud: CloudItem[] = torrents.map((t) => ({ id: t.id, name: plain(t.name), size: t.size, added: t.created_at.slice(0, 10), cached: ready(t), progress: ready(t) ? 100 : pct(t) }));
   return { live: true, queue, cloud, journal: [] as typeof fx.journal, plan: me ? plans[me.plan] ?? `plan ${me.plan}` : "…", expires: me ? expiresText(me.premium_expires_at) : "…", savedToday: 0 };
 }

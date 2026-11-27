@@ -3,6 +3,7 @@ mod auth;
 mod commands;
 mod magnet;
 mod state;
+mod window;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -24,6 +25,7 @@ pub fn run() {
             commands::add_torrent_file,
             commands::pick_torrents,
             commands::control,
+            window::resize_window,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

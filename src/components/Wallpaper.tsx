@@ -73,9 +73,11 @@ function Scene() {
 export function Wallpaper() {
   const mode = useStore((s) => s.wallpaper);
   const imageUrl = useStore((s) => s.imageUrl);
+  // With no wallpaper and no window effect the window would be a clear hole, so paint the base color.
+  const effect = useStore((s) => s.effect);
   return (
     <>
-      {mode !== "none" && (
+      {(mode !== "none" || effect === "none") && (
         <div style={{ position: "absolute", inset: 0, background: "#16162e" }}>
           {mode === "scene" && <Scene />}
           {mode === "image" && imageUrl && <img src={imageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
