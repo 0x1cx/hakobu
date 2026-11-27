@@ -21,9 +21,10 @@ Unofficial TorBox desktop client. `PLAN.md` is the spec; `design/mockup-download
 - `src/theme/tokens.css`: color tokens, glass panel, buttons, inputs.
 - `src/components/`: Tile, TopBar, Mascot, PromptTile, QueueRow, FilesTile, Journal, AsciiBar, Wallpaper.
 - `src/screens/`: Downloads, Add, Cloud, Settings, SignIn.
-- `src/status.ts`: `status(key)` returns status text with or without kaomoji.
+- `src/status.ts`: `status(key, kaomoji, n)` returns `{ kao, text }`; `kao` is empty when kaomoji are off.
+- `src/format.ts`: size and eta formatting.
 - `src/fixtures/`: hand-written fake data. Free-licensed titles only, fake ids and hashes.
-- `src/components/ReviewPanel.tsx`: temporary review switches (wallpaper, mascot, kaomoji, native effect). F2 toggles it. Remove once the look is approved.
+- `src/components/ReviewPanel.tsx`: temporary review switches (wallpaper, mascot, kaomoji, native effect). F2 toggles it. URL switches `?screen=<name>&review=0` in `src/store/store.ts` help take screenshots in a plain browser (`npm run dev`, then open http://localhost:1420). Remove all of it once the look is approved.
 - `src-tauri/capabilities/default.json`: only the window calls the UI uses.
 
 ## Rules

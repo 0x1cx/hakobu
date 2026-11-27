@@ -1,0 +1,61 @@
+import { Tile } from "../components/Tile";
+import { AsciiBar } from "../components/AsciiBar";
+import { useStore } from "../store/store";
+import { status } from "../status";
+import { fmtSize, totalSize } from "../format";
+import { cloud } from "../fixtures/fixtures";
+
+const columns = "14px minmax(0, 1fr) 80px 96px 200px 92px";
+
+export function Cloud() {
+  const kaomoji = useStore((s) => s.kaomoji);
+  const cached = status("cached", kaomoji);
+
+  return (
+    <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="glass" style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "9px 10px 9px 16px" }}>
+        <span style={{ color: "var(--pink)" }}>hako</span>
+        <span className="muted">~</span>
+        <span style={{ color: "var(--accent)", fontWeight: 700 }}>❯</span>
+        <input className="input" type="text" aria-label="Filter" placeholder="filter by name" style={{ flex: 1, minWidth: 0 }} />
+        <span className="muted" style={{ padding: "0 6px" }}>{cloud.length} items · {fmtSize(totalSize(cloud))} on torbox</span>
+      </div>
+      <Tile tag={`cloud · ${cloud.length}`} style={{ flex: 1, minHeight: 0, padding: "22px 14px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
+        <div className="muted" style={{ display: "grid", gridTemplateColumns: columns, gap: 12, padding: "0 13px", fontSize: 12 }}>
+          <span />
+          <span>name</span>
+          <span style={{ textAlign: "right" }}>size</span>
+          <span>added</span>
+          <span>state</span>
+          <span />
+        </div>
+        <div className="scroll" style={{ minHeight: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+          {cloud.map((c) => (
+            <div key={c.id} className="row" style={{ display: "grid", gridTemplateColumns: columns }}>
+              <span aria-hidden="true" style={{ fontWeight: 700, color: c.cached ? "var(--accent)" : "var(--yellow)" }}>{c.cached ? "*" : "~"}</span>
+              <span className="ellipsis" style={{ fontWeight: 700 }}>{c.name}</span>
+              <span className="muted" style={{ textAlign: "right" }}>{fmtSize(c.size)}</span>
+              <span className="muted">{c.added}</span>
+              {c.cached ? (
+                <span className="ellipsis" style={{ color: "var(--accent)" }}>{cached.kao && `${cached.kao} `}{cached.text}</span>
+              ) : (
+                <span className="ellipsis">
+                  <AsciiBar pct={c.progress} color="var(--yellow)" />
+                  <span> {c.progress}%</span>
+                </span>
+              )}
+              <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                <button className={c.cached ? "btn primary" : "btn"} disabled={!c.cached} style={c.cached ? undefined : { opacity: 0.45, cursor: "default" }}>get</button>
+                <button className="btn danger">rm</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="muted" style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", fontSize: 12, padding: "0 4px" }}>
+          <span>{cloud.filter((c) => c.cached).length} ready · {cloud.filter((c) => !c.cached).length} fetching</span>
+          <span>* ready on torbox · ~ torbox is fetching</span>
+        </div>
+      </Tile>
+    </div>
+  );
+}

@@ -1,0 +1,224 @@
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../assets/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../assets/fonts/JetBrainsMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: block;
+}
+
+:root {
+  --bg: #1a1b26;
+  --bg-deep: #0f0f1a;
+  --text: #c0caf5;
+  --muted: #b4bce0;
+  --faint: #565f89;
+  --accent: #c4a7ff;
+  --on-accent: #1a1b26;
+  --pink: #f7a8d0;
+  --cyan: #7dcfff;
+  --blue: #8fb3ff;
+  --green: #9ece6a;
+  --yellow: #e0af68;
+  --orange: #ff9e64;
+  --red: #ff8fa3;
+  --line: rgba(192, 202, 245, 0.16);
+  --line-soft: rgba(192, 202, 245, 0.08);
+  --chip: #24253a;
+  --font: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --blur: 20px;
+  --dim: rgba(15, 15, 26, 0.3);
+}
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  font-family: var(--font);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+  user-select: none;
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input, textarea {
+  font-family: inherit;
+  user-select: text;
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.glass {
+  position: relative;
+  box-sizing: border-box;
+  background: rgba(26, 27, 38, 0.64);
+  backdrop-filter: blur(var(--blur)) saturate(150%);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(10, 10, 25, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.tag {
+  position: absolute;
+  top: -10px;
+  left: 16px;
+  padding: 0 8px;
+  height: 20px;
+  line-height: 20px;
+  border-radius: 6px;
+  background: var(--chip);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.btn:hover {
+  border-color: rgba(196, 167, 255, 0.5);
+  box-shadow: 0 0 10px rgba(196, 167, 255, 0.18);
+}
+.btn.primary {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.btn.primary:hover {
+  box-shadow: 0 0 14px rgba(196, 167, 255, 0.45);
+}
+.btn.danger {
+  color: var(--red);
+}
+.btn.on {
+  border-color: var(--accent);
+  background: rgba(196, 167, 255, 0.1);
+  color: var(--accent);
+}
+
+.input {
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(192, 202, 245, 0.18);
+  background: rgba(15, 15, 26, 0.45);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 15, 26, 0.36);
+  border: 1px solid var(--line-soft);
+  flex-shrink: 0;
+}
+.row.selected {
+  background: rgba(196, 167, 255, 0.1);
+  border-color: var(--accent);
+}
+
+.dash {
+  border-top: 1px dashed rgba(192, 202, 245, 0.2);
+}
+
+.ellipsis {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.mascot {
+  margin: 0;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--pink);
+  text-shadow: 0 0 14px rgba(247, 168, 208, 0.45);
+  animation: face-in 0.35s ease-out;
+}
+@keyframes face-in {
+  from { opacity: 0.2; }
+}
+
+.scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(192, 202, 245, 0.2) transparent;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.nav:hover {
+  border-color: rgba(196, 167, 255, 0.5);
+  box-shadow: 0 0 10px rgba(196, 167, 255, 0.18);
+}
+
+.win {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: background 0.15s;
+}
+.win:hover {
+  background: rgba(192, 202, 245, 0.1);
+}
