@@ -209,7 +209,7 @@ export function Settings() {
           <span className="muted">e.g. <span style={{ color: "var(--accent)" }}>{sample.kao}</span> {sample.text}</span>
         </Group>
         <Group tag="about">
-          <Line label="app">torbox client 0.1.0</Line>
+          <Line label="app">torbox client 0.1.1</Line>
           <Line label="shell">tauri 2 + rust</Line>
           <span className="muted">unofficial client, not affiliated with TorBox</span>
           <span className="muted">source-available, free for noncommercial use</span>
