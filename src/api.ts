@@ -63,8 +63,9 @@ export function notify(text: string, color = "var(--text)") {
 
 export const ready = (t: Torrent) => t.download_finished && t.download_present;
 
-// Polling: 5 s while TorBox is still fetching, else 60 s. A visible window always asks with bypass_cache,
-// because TorBox's cached list can be 10 minutes old and would miss changes made on the website.
+// Polling: 5 s while TorBox is still fetching, else 60 s. TorBox's cached list can be 10 minutes old and its
+// docs ask to bypass the cache sparingly, so a fresh list is asked for only on the first look, a look the user
+// caused (an action or coming back to the window), and while TorBox is fetching or has not listed a new torrent yet.
 // A torrent added in this session that is ready the first time the list shows it came from the cache.
 const seen = new Set<number>();
 function noteCached(torrents: Torrent[]) {
@@ -80,6 +81,7 @@ let timer = 0;
 let active = false;
 let running = false;
 let again = false;
+let fresh = true;
 
 async function tick() {
   clearTimeout(timer);
@@ -93,16 +95,23 @@ async function tick() {
   }
   running = true;
   let delay = 60000;
+  const bypass = fresh;
+  fresh = false;
   try {
-    const torrents = await call<Torrent[]>("list_torrents", { bypass: !document.hidden });
+    const torrents = await call<Torrent[]>("list_torrents", { bypass });
     useStore.getState().set({ torrents, loaded: true });
     checkPicks(torrents);
     noteCached(torrents);
-    if (torrents.some((t) => !t.download_finished) && !document.hidden) delay = 5000;
+    const fetching = torrents.some((t) => !t.download_finished) && !document.hidden;
+    if (fetching) delay = 5000;
     // TorBox can take a few seconds to list a torrent it was just sent. Without this the next look would be a minute away.
     const missing = useStore.getState().added.some((id) => !torrents.some((t) => t.id === id));
-    if (missing && Date.now() < expectUntil) delay = 2000;
+    const expecting = missing && Date.now() < expectUntil;
+    if (expecting) delay = 2000;
+    // ||= keeps a refresh() that came in during this look.
+    fresh ||= fetching || expecting;
   } catch (e) {
+    fresh ||= bypass;
     delay = toError(e).status === 429 ? backoffUntil - Date.now() : 30000;
   }
   running = false;
@@ -132,6 +141,7 @@ export function startPolling() {
 
 /** Refresh once now, e.g. right after add, delete or reannounce. */
 export function refresh() {
+  fresh = true;
   if (active) tick();
 }
 
