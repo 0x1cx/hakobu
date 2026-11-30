@@ -63,7 +63,7 @@ export function notify(text: string, color = "var(--text)") {
 
 export const ready = (t: Torrent) => t.download_finished && t.download_present;
 
-// Polling: 5 s while TorBox is still fetching, else 60 s. TorBox's cached list can be 10 minutes old and its
+// Polling: 30 s while TorBox is still fetching, else 60 s. TorBox's cached list can be 10 minutes old and its
 // docs ask to bypass the cache sparingly, so a fresh list is asked for only on the first look, a look the user
 // caused (an action or coming back to the window), and while TorBox is fetching or has not listed a new torrent yet.
 // A torrent added in this session that is ready the first time the list shows it came from the cache.
@@ -103,11 +103,12 @@ async function tick() {
     checkPicks(torrents);
     noteCached(torrents);
     const fetching = torrents.some((t) => !t.download_finished) && !document.hidden;
-    if (fetching) delay = 5000;
-    // TorBox can take a few seconds to list a torrent it was just sent. Without this the next look would be a minute away.
+    // TorBox asked for 15 to 30 s between fresh lists; faster can get the key throttled.
+    if (fetching) delay = 30000;
+    // TorBox can take a few seconds to list a torrent it was just sent. Without this the next look would be far away.
     const missing = useStore.getState().added.some((id) => !torrents.some((t) => t.id === id));
     const expecting = missing && Date.now() < expectUntil;
-    if (expecting) delay = 2000;
+    if (expecting) delay = 5000;
     // ||= keeps a refresh() that came in during this look.
     fresh ||= fetching || expecting;
   } catch (e) {
@@ -164,12 +165,12 @@ export async function addFiles(paths: string[]) {
   refresh();
 }
 
-// How long the list is checked every 2 s for a torrent that was just sent.
+// How long the list is checked every 5 s for a torrent that was just sent.
 let expectUntil = 0;
 
 export function markAdded(r: Added) {
   if (r.torrent_id == null) return;
-  expectUntil = Date.now() + 120000;
+  expectUntil = Date.now() + 60000;
   useStore.getState().set({ added: [...useStore.getState().added, r.torrent_id] });
 }
 

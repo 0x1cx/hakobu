@@ -165,7 +165,7 @@ export function Settings() {
     const t = setTimeout(() => setConnections(...draft).finally(() => setDraft((d) => (d === draft ? null : d))), 300);
     return () => clearTimeout(t);
   }, [draft]);
-  const [perFile, cap] = draft ?? [dl?.per_file ?? 16, dl?.cap ?? 64];
+  const [perFile, cap] = draft ?? [dl?.per_file ?? 8, dl?.cap ?? 16];
   const mode = wallpaperMode(wallpaper, effect, effects);
   // The panel blur only shows over the scene or an image; over the desktop or the plain base color it changes nothing.
   const blurOff = mode === "none" || (mode === "image" && !imageUrl);
@@ -237,7 +237,7 @@ export function Settings() {
         </Group>
         <Group tag="connections">
           <Line label="per file"><Slider label="connections per file" value={perFile} min={1} max={16} onChange={(v) => setDraft([v, cap])} /></Line>
-          <Line label="total cap"><Slider label="connections in total" value={cap} min={1} max={64} onChange={(v) => setDraft([perFile, v])} /></Line>
+          <Line label="total cap"><Slider label="connections in total" value={cap} min={1} max={32} onChange={(v) => setDraft([perFile, v])} /></Line>
           <span className="muted">files past the cap wait their turn · per file applies to new downloads</span>
         </Group>
         <Group tag="magnet links">

@@ -26,7 +26,8 @@ pub type Links = Arc<dyn Fn(i64, i64) -> LinkFuture + Send + Sync>;
 const WRITE_BUF: usize = if cfg!(test) { 64 << 10 } else { 1 << 20 };
 const RETRIES: u32 = 3;
 pub const MAX_PER_FILE: usize = 16;
-pub const MAX_CAP: usize = 64;
+// TorBox publishes no limit but called 64 connections heavy enough to get a key throttled.
+pub const MAX_CAP: usize = 32;
 
 pub struct Config {
     pub per_file: usize,
@@ -36,7 +37,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { per_file: 16, min_segment: 8 << 20, backoff: Duration::from_secs(1) }
+        Config { per_file: 8, min_segment: 8 << 20, backoff: Duration::from_secs(1) }
     }
 }
 

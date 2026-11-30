@@ -396,7 +396,7 @@ pub fn open_download_dir(state: State<'_, AppState>) -> Result<(), ApiError> {
 /// Connections per file apply to files started from now on; the global cap applies right away.
 #[tauri::command]
 pub async fn set_connections(state: State<'_, AppState>, per_file: usize, cap: usize) -> Result<SettingsView, ()> {
-    let (per_file, cap) = (per_file.clamp(1, 16), cap.clamp(1, 64));
+    let (per_file, cap) = (per_file.clamp(1, crate::downloader::MAX_PER_FILE), cap.clamp(1, crate::downloader::MAX_CAP));
     state.dl.set_per_file(per_file);
     state.dl.set_cap(cap);
     {
