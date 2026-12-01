@@ -297,7 +297,7 @@ export function Settings() {
           </div>
         </Group>
         <Group tag="about">
-          <Line label="app">hakobu 0.3.0</Line>
+          <Line label="app">hakobu 0.3.1</Line>
           <Line label="shell">tauri 2 + rust</Line>
           <span className="muted">unofficial client, not affiliated with TorBox</span>
           <span className="muted">source-available, free for noncommercial use</span>

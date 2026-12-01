@@ -1,7 +1,7 @@
 {
   "name": "hakobu",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Unofficial desktop client for TorBox, not affiliated with TorBox",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
