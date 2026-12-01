@@ -351,7 +351,7 @@ impl Downloader {
         let builder = reqwest::Client::builder()
             // HTTP/1 only, so 8 ranges are 8 real connections. No auth header is ever set on this client.
             .http1_only()
-            .user_agent(concat!("TorBoxClient/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("hakobu/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(20))
             .read_timeout(Duration::from_secs(30))
             // The link is a bearer secret: redirects stay on https and it is never sent on as a Referer.
@@ -1034,7 +1034,7 @@ pub(crate) mod tests {
     fn a_write_far_into_a_big_part_file_is_quick() {
         use std::io::{Seek, SeekFrom, Write};
         use std::os::windows::fs::MetadataExt;
-        let dir = std::env::temp_dir().join(format!("torbox-client-test-sparse-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hakobu-test-sparse-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("big.part");
         let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(&path).unwrap();
@@ -1188,7 +1188,7 @@ pub(crate) mod tests {
 
     impl Temp {
         fn new(name: &str) -> Self {
-            let p = std::env::temp_dir().join(format!("torbox-client-test-{name}-{}", std::process::id()));
+            let p = std::env::temp_dir().join(format!("hakobu-test-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&p);
             std::fs::create_dir_all(&p).unwrap();
             Temp(p)

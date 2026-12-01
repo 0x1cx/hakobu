@@ -144,7 +144,7 @@ mod tests {
 
     #[test]
     fn make_dirs_refuses_a_link_out_of_the_folder() {
-        let tmp = Temp(std::env::temp_dir().join(format!("torbox-client-test-link-{}", std::process::id())));
+        let tmp = Temp(std::env::temp_dir().join(format!("hakobu-test-link-{}", std::process::id())));
         let (root, outside) = (tmp.0.join("root"), tmp.0.join("outside"));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&outside).unwrap();

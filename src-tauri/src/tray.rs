@@ -10,7 +10,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Window, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
-pub const IDLE: &str = "TorBox Client · idle";
+pub const IDLE: &str = "hakobu · idle";
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
@@ -60,7 +60,7 @@ pub fn show(app: &AppHandle) {
 /// The tray tooltip: the total speed while something is saving, else idle.
 pub fn tooltip(speed: Option<f64>) -> String {
     match speed {
-        Some(s) => format!("TorBox Client · ↓ {}/s", downloader::size_text(s as u64)),
+        Some(s) => format!("hakobu · ↓ {}/s", downloader::size_text(s as u64)),
         None => IDLE.into(),
     }
 }
@@ -84,7 +84,7 @@ pub fn on_window_event(win: &Window, ev: &WindowEvent) {
     api.prevent_close();
     let _ = win.hide();
     if !TOLD.swap(true, Ordering::Relaxed) {
-        send(win.app_handle(), "still downloading", "torbox client keeps going in the tray. quit from the tray menu.");
+        send(win.app_handle(), "still downloading", "hakobu keeps going in the tray. quit from the tray menu.");
     }
 }
 
@@ -169,7 +169,7 @@ mod tests {
 
     #[test]
     fn tooltip_text() {
-        assert_eq!(tooltip(None), "TorBox Client · idle");
-        assert_eq!(tooltip(Some(52.4 * 1024.0 * 1024.0)), "TorBox Client · ↓ 52.4 MB/s");
+        assert_eq!(tooltip(None), "hakobu · idle");
+        assert_eq!(tooltip(Some(52.4 * 1024.0 * 1024.0)), "hakobu · ↓ 52.4 MB/s");
     }
 }

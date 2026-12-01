@@ -126,7 +126,7 @@ struct CachedItem {
 
 pub fn client() -> Client {
     let builder = Client::builder()
-        .user_agent(concat!("TorBoxClient/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("hakobu/", env!("CARGO_PKG_VERSION")))
         // `requestdl` carries the key in its URL: a redirect must not hand it to another host, in the URL or a Referer.
         .redirect(reqwest::redirect::Policy::none())
         .referer(false)
@@ -157,7 +157,7 @@ async fn send<T: DeserializeOwned>(req: RequestBuilder) -> Result<T, ApiError> {
 }
 
 pub async fn device_start(http: &Client) -> Result<DeviceStart, ApiError> {
-    send(http.get(format!("{BASE}/user/auth/device/start")).query(&[("app", "TorBoxClient")])).await
+    send(http.get(format!("{BASE}/user/auth/device/start")).query(&[("app", "hakobu")])).await
 }
 
 pub async fn device_token(http: &Client, device_code: &str) -> Result<String, ApiError> {

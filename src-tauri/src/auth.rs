@@ -4,8 +4,17 @@
 use crate::api::ApiError;
 use keyring::{Entry, Error};
 
-const SERVICE: &str = "app.torboxclient.desktop";
+const SERVICE: &str = "app.hakobu.desktop";
 const ACCOUNT: &str = "torbox-api-key";
+
+/// A key stored before 0.3.0, under the app's earlier name, moves to the new name the first time it is asked for.
+fn adopt_old() -> Option<String> {
+    let old = Entry::new(crate::renamed::OLD_ID, ACCOUNT).ok()?;
+    let key = old.get_password().ok()?;
+    save(&key).ok()?;
+    let _ = old.delete_credential();
+    Some(key)
+}
 
 fn entry() -> Result<Entry, ApiError> {
     Entry::new(SERVICE, ACCOUNT).map_err(store_error)
@@ -25,7 +34,7 @@ fn store_error(e: Error) -> ApiError {
 pub fn load() -> Result<Option<String>, ApiError> {
     match entry()?.get_password() {
         Ok(k) => Ok(Some(k)),
-        Err(Error::NoEntry) => Ok(None),
+        Err(Error::NoEntry) => Ok(adopt_old()),
         Err(e) => Err(store_error(e)),
     }
 }
@@ -60,7 +69,7 @@ mod tests {
 
     #[test]
     fn only_https_torbox_pages() {
-        assert!(is_torbox_page("https://torbox.app/oauth/device?app=TorBoxClient&code=123456"));
+        assert!(is_torbox_page("https://torbox.app/oauth/device?app=hakobu&code=123456"));
         assert!(is_torbox_page("https://www.torbox.app/link"));
         assert!(!is_torbox_page("http://torbox.app/link"));
         assert!(!is_torbox_page("https://torbox.app.example.com/"));

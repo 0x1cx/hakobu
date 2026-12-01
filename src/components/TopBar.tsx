@@ -49,7 +49,7 @@ export function TopBar() {
       </nav>
       {/* Centered on the bar itself, so the hidden nav on the sign-in screen does not push it aside. */}
       <div style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", pointerEvents: "none", fontWeight: 700, letterSpacing: "0.08em", whiteSpace: "nowrap" }}>
-        torbox-client <span className="muted" style={{ fontWeight: 400 }}>· {screen === "signin" ? "sign in" : screen}</span>
+        hakobu <span className="muted" style={{ fontWeight: 400 }}>· {screen === "signin" ? "sign in" : screen}</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         {screen !== "signin" && (

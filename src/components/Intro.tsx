@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { Mascot } from "./Mascot";
 import { useStore } from "../store/store";
 
-const NAME = "torbox-client";
+const NAME = "hakobu";
 
 // The startup lockup. The CSS keyframes live in tokens.css.
 export function Intro() {

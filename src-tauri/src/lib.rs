@@ -5,6 +5,7 @@ mod downloader;
 mod handler;
 mod magnet;
 mod paths;
+mod renamed;
 mod settings;
 mod state;
 mod tray;
@@ -129,11 +130,12 @@ pub fn run() {
         .on_window_event(tray::on_window_event)
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
+            let renamed = renamed::move_in(&app.config().identifier, &dir);
             let settings_file = dir.join("settings.json");
             let state_file = dir.join("state.json");
             let mut settings = settings::load::<Settings>(&settings_file).clamped();
             // A moved portable exe points the handler at itself again, while the switch is on.
-            if let Some(reg) = settings.magnet_registration.as_ref().filter(|_| settings.magnet_handler).and_then(|r| handler::refresh(app.handle(), r)) {
+            if let Some(reg) = settings.magnet_registration.as_ref().filter(|_| settings.magnet_handler).and_then(|r| handler::refresh(app.handle(), r, renamed)) {
                 settings.magnet_registration = Some(reg);
                 settings::save(&settings_file, &settings);
             }

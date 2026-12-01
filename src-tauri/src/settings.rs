@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn saves_from_many_threads_leave_a_whole_file() {
-        let dir = std::env::temp_dir().join(format!("torbox-client-test-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hakobu-test-save-{}", std::process::id()));
         let path = dir.join("state.json");
         let threads: Vec<_> = (0..8)
             .map(|i| {
@@ -140,7 +140,7 @@ mod tests {
     }
 
     fn temp(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("torbox-client-settings-{name}-{}", std::process::id())).join("settings.json")
+        std::env::temp_dir().join(format!("hakobu-settings-{name}-{}", std::process::id())).join("settings.json")
     }
 
     #[test]

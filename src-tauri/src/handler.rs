@@ -72,8 +72,11 @@ mod reg {
     use windows_registry::{CURRENT_USER, Key};
 
     const KEY: &str = "Software\\Classes\\magnet";
-    const PROG_ID: &str = "TorBoxClient.Magnet";
-    const CAPS: &str = "Software\\TorBoxClient\\Capabilities";
+    const PROG_ID: &str = "hakobu.Magnet";
+    const ROOT: &str = "Software\\hakobu";
+    const CAPS: &str = "Software\\hakobu\\Capabilities";
+    /// What the app registered before 0.3.0, under its earlier name: application name, key and prog id.
+    const OLD: (&str, &str, &str) = ("TorBox Client", "Software\\TorBoxClient", "TorBoxClient.Magnet");
     const APPS: &str = "Software\\RegisteredApplications";
 
     fn value(key: &Key, sub: &str, name: &str) -> Option<String> {
@@ -120,15 +123,23 @@ mod reg {
 
     /// Takes the app out of the default apps list again. All of these keys are the app's own.
     pub fn remove_capabilities(name: &str) {
+        remove(name, ROOT, PROG_ID);
+    }
+
+    pub fn remove_old_capabilities() {
+        remove(OLD.0, OLD.1, OLD.2);
+    }
+
+    fn remove(name: &str, root: &str, prog_id: &str) {
         if let Ok(apps) = CURRENT_USER.options().write().open(APPS) {
             let _ = apps.remove_value(name);
         }
-        let _ = CURRENT_USER.remove_tree("Software\\TorBoxClient");
-        let _ = CURRENT_USER.remove_tree(format!("Software\\Classes\\{PROG_ID}"));
+        let _ = CURRENT_USER.remove_tree(root);
+        let _ = CURRENT_USER.remove_tree(format!("Software\\Classes\\{prog_id}"));
         // A default the user picked for this app would point at nothing now, so links would stop
         // opening at all. Without it Windows goes back to the other handlers.
         let choice = "Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\magnet";
-        if CURRENT_USER.open(format!("{choice}\\UserChoice")).and_then(|k| k.get_string("ProgId")).is_ok_and(|p| p == PROG_ID) {
+        if CURRENT_USER.open(format!("{choice}\\UserChoice")).and_then(|k| k.get_string("ProgId")).is_ok_and(|p| p == prog_id) {
             let _ = CURRENT_USER.remove_tree(choice);
         }
     }
@@ -154,11 +165,15 @@ fn exe_of(command: &str) -> Option<&str> {
 /// file that was moved or deleted), points it at this exe instead. A registration whose exe still
 /// exists, such as the setup build's next to a portable one, is left alone, and so is the
 /// magnet key once another app has taken it; then only the app's own default-apps entry moves.
+/// `renamed` is the first start after the app got its new name: what it registered under the old
+/// name is removed and written again for this exe, even if the old exe is still there.
 #[cfg(windows)]
-pub fn refresh(app: &tauri::AppHandle, old: &Registration) -> Option<Registration> {
+pub fn refresh(app: &tauri::AppHandle, old: &Registration, renamed: bool) -> Option<Registration> {
     let exe = exe_of(&old.command)?;
     let here = std::env::current_exe().ok()?;
-    if std::path::Path::new(exe).exists() {
+    if renamed {
+        reg::remove_old_capabilities();
+    } else if std::path::Path::new(exe).exists() {
         return None;
     }
     if reg::read().and_then(|v| v.command).as_deref() == Some(old.command.as_str()) {
@@ -171,7 +186,7 @@ pub fn refresh(app: &tauri::AppHandle, old: &Registration) -> Option<Registratio
 }
 
 #[cfg(not(windows))]
-pub fn refresh(_app: &tauri::AppHandle, _old: &Registration) -> Option<Registration> {
+pub fn refresh(_app: &tauri::AppHandle, _old: &Registration, _renamed: bool) -> Option<Registration> {
     None
 }
 
@@ -198,7 +213,7 @@ pub fn turn_off(app: &tauri::AppHandle, reg: &Registration) -> Result<(), ApiErr
 }
 
 pub fn app_name(app: &tauri::AppHandle) -> String {
-    app.config().product_name.clone().unwrap_or_else(|| "TorBox Client".into())
+    app.config().product_name.clone().unwrap_or_else(|| "hakobu".into())
 }
 
 #[cfg(not(windows))]
@@ -260,7 +275,7 @@ mod tests {
 
     #[test]
     fn exe_from_the_open_command() {
-        assert_eq!(exe_of("\"C:\\Apps\\TorBox Client.exe\" \"%1\""), Some("C:\\Apps\\TorBox Client.exe"));
+        assert_eq!(exe_of("\"C:\\Apps\\hakobu.exe\" \"%1\""), Some("C:\\Apps\\hakobu.exe"));
         assert_eq!(exe_of("other.exe %1"), None);
         assert_eq!(exe_of("\"\" \"%1\""), None);
     }

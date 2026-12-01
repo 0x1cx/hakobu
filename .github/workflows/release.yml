@@ -40,6 +40,6 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir out
-          cp src-tauri/target/release/bundle/nsis/*-setup.exe "out/TorBox-Client_${version}_x64-setup.exe"
-          cp src-tauri/target/release/torbox-client.exe "out/TorBox-Client_${version}_x64-portable.exe"
-          gh release create "${GITHUB_REF_NAME}" out/*.exe --draft --title "TorBox Client ${version}" --notes "Unofficial client, not affiliated with TorBox. Unsigned: Windows SmartScreen warns on first start, see the README."
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "out/hakobu_${version}_x64-setup.exe"
+          cp src-tauri/target/release/hakobu.exe "out/hakobu_${version}_x64-portable.exe"
+          gh release create "${GITHUB_REF_NAME}" out/*.exe --draft --title "hakobu ${version}" --notes "Unofficial client, not affiliated with TorBox. Unsigned: Windows SmartScreen warns on first start, see the README."

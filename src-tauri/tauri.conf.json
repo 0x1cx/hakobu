@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "TorBox Client",
-  "version": "0.2.0",
-  "identifier": "app.torboxclient.desktop",
+  "productName": "hakobu",
+  "version": "0.3.0",
+  "identifier": "app.hakobu.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "TorBox Client",
+        "title": "hakobu",
         "width": 1280,
         "height": 800,
         "minWidth": 1000,
@@ -36,7 +36,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "shortDescription": "Unofficial TorBox client, not affiliated with TorBox",
+    "shortDescription": "Unofficial client for TorBox, not affiliated with TorBox",
     "longDescription": "Unofficial desktop client for TorBox, not affiliated with TorBox.",
     "license": "PolyForm-Noncommercial-1.0.0",
     "windows": {

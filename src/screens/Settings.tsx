@@ -245,7 +245,7 @@ export function Settings() {
           <span className="muted">takes magnet: links away from any torrent app you have installed · turning it off gives them back</span>
           {magnetHandler && (
             <>
-              <span className="muted">if links still open another app, pick torbox client for magnet in windows default apps</span>
+              <span className="muted">if links still open another app, pick hakobu for magnet in windows default apps</span>
               <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => inTauri && invoke("open_default_apps").catch((e) => notify(errorText(e), "var(--red)"))}>windows default apps</button>
             </>
           )}
@@ -278,7 +278,7 @@ export function Settings() {
           </div>
         </Group>
         <Group tag="about">
-          <Line label="app">torbox client 0.2.0</Line>
+          <Line label="app">hakobu 0.3.0</Line>
           <Line label="shell">tauri 2 + rust</Line>
           <span className="muted">unofficial client, not affiliated with TorBox</span>
           <span className="muted">source-available, free for noncommercial use</span>

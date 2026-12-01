@@ -1,13 +1,13 @@
 [package]
-name = "torbox-client"
-version = "0.2.0"
+name = "hakobu"
+version = "0.3.0"
 description = "Unofficial desktop client for TorBox"
 license = "PolyForm-Noncommercial-1.0.0"
 edition = "2024"
 
 [lib]
 # The _lib suffix keeps the lib name distinct from the bin name on Windows.
-name = "torbox_client_lib"
+name = "hakobu_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

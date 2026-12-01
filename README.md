@@ -1,4 +1,4 @@
-# TorBox Client
+# hakobu
 
 Unofficial client, not affiliated with TorBox.
 
@@ -12,12 +12,14 @@ Unofficial client, not affiliated with TorBox.
 
 Each release on the GitHub releases page has two files:
 
-- `TorBox-Client_<version>_x64-setup.exe` installs the app for your Windows user only, no admin rights needed, with a Start menu entry and an uninstaller.
-- `TorBox-Client_<version>_x64-portable.exe` is the same app as a single file you can run from any folder, without installing.
+- `hakobu_<version>_x64-setup.exe` installs the app for your Windows user only, no admin rights needed, with a Start menu entry and an uninstaller.
+- `hakobu_<version>_x64-portable.exe` is the same app as a single file you can run from any folder, without installing.
 
 The files are not code-signed, because a signing certificate costs money every year. So Windows SmartScreen warns the first time you run one ("Windows protected your PC"): choose "More info", then "Run anyway". Releases are built by GitHub Actions from the tagged source, never on a personal machine.
 
-Where things live: settings, download state, the journal and the copy of a wallpaper you pick are in `%APPDATA%\app.torboxclient.desktop`; the window's web data is in `%LOCALAPPDATA%\app.torboxclient.desktop`. Both builds share these, so switching between them keeps your settings. Your API key is only in the Windows Credential Manager, as a generic credential whose name contains `app.torboxclient.desktop`. Uninstalling or deleting the portable file leaves all of these in place: sign out first to remove the key, and turn off the magnet link switch first to give `magnet:` links back to the app that had them.
+Where things live: settings, download state, the journal and the copy of a wallpaper you pick are in `%APPDATA%\app.hakobu.desktop`; the window's web data is in `%LOCALAPPDATA%\app.hakobu.desktop`. Both builds share these, so switching between them keeps your settings. Your API key is only in the Windows Credential Manager, as a generic credential whose name contains `app.hakobu.desktop`. Uninstalling or deleting the portable file leaves all of these in place: sign out first to remove the key, and turn off the magnet link switch first to give `magnet:` links back to the app that had them.
+
+Coming from a version before 0.3.0: those were published under another name and stay installed next to this one. Quit the old app from its tray menu, then start hakobu: your settings, downloads, sign-in and the magnet link switch move over on that first start. After that, uninstall the old app or delete its portable file; the leftover folder in `%LOCALAPPDATA%` named after the old app can be deleted too.
 
 Notifications need the setup build: Windows only shows them for apps with a Start menu entry, so the portable build runs without them.
 
@@ -27,7 +29,7 @@ Closing the window while something downloads keeps the app running in the tray, 
 
 ## Magnet links
 
-Turn on "open magnet: links in this app" under Settings. A clicked magnet link then opens the app (or brings the running one to the front) and puts the link in the add bar; nothing is sent until you press "send to torbox". If another torrent app already handles magnet links, Windows may keep opening that one until you pick TorBox Client for "MAGNET" under Settings > Apps > Default apps (the "windows default apps" button goes there). Turning the switch off removes the app's registration and gives the links back to the app that had them before. If you move the portable file while the switch is on, the next start points the links at its new place. If both builds are on the PC, the links stay with the one that turned the switch on until you turn it on in the other.
+Turn on "open magnet: links in this app" under Settings. A clicked magnet link then opens the app (or brings the running one to the front) and puts the link in the add bar; nothing is sent until you press "send to torbox". If another torrent app already handles magnet links, Windows may keep opening that one until you pick hakobu for "MAGNET" under Settings > Apps > Default apps (the "windows default apps" button goes there). Turning the switch off removes the app's registration and gives the links back to the app that had them before. If you move the portable file while the switch is on, the next start points the links at its new place. If both builds are on the PC, the links stay with the one that turned the switch on until you turn it on in the other.
 
 ## Sign in
 
@@ -54,7 +56,7 @@ Build the setup exe and the portable exe:
 npm run tauri build
 ```
 
-The setup exe lands in `src-tauri/target/release/bundle/nsis/`, the portable exe is `src-tauri/target/release/torbox-client.exe`. A local build contains paths from your machine, so share only the builds from the release workflow.
+The setup exe lands in `src-tauri/target/release/bundle/nsis/`, the portable exe is `src-tauri/target/release/hakobu.exe`. A local build contains paths from your machine, so share only the builds from the release workflow.
 
 ## Privacy
 
