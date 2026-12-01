@@ -22,11 +22,15 @@ pub struct Settings {
     pub close_to_tray: bool,
     /// System notifications when a torrent's files are all saved or one fails.
     pub notifications: bool,
+    /// Update checks at start and every few hours.
+    pub check_updates: bool,
+    /// The version that ran last, so the first start after an update can say so.
+    pub last_version: Option<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { download_dir: None, per_file: 8, cap: 16, look: Look::default(), magnet_handler: false, magnet_registration: None, close_to_tray: true, notifications: true }
+        Settings { download_dir: None, per_file: 8, cap: 16, look: Look::default(), magnet_handler: false, magnet_registration: None, close_to_tray: true, notifications: true, check_updates: true, last_version: None }
     }
 }
 

@@ -133,7 +133,7 @@ async function settingsCall(cmd: "pick_wallpaper" | "set_magnet_handler" | "set_
     const v = fromView(await invoke<SettingsView>(cmd, args));
     const { imageUrl, set } = useStore.getState();
     if (cmd === "set_magnet_handler") set({ magnetHandler: v.magnetHandler });
-    else if (cmd === "set_behavior") set({ closeToTray: v.closeToTray, notifications: v.notifications });
+    else if (cmd === "set_behavior") set({ closeToTray: v.closeToTray, notifications: v.notifications, checkUpdates: v.checkUpdates });
     else if (v.imageUrl !== imageUrl) set({ imageUrl: v.imageUrl, wallpaper: "image" });
   } catch (e) {
     notify(errorText(e), "var(--red)");
@@ -156,6 +156,8 @@ export function Settings() {
   const magnetHandler = useStore((s) => s.magnetHandler);
   const closeToTray = useStore((s) => s.closeToTray);
   const notifications = useStore((s) => s.notifications);
+  const checkUpdates = useStore((s) => s.checkUpdates);
+  const [updateText, setUpdateText] = useState("");
   const dl = useStore((s) => s.dl);
   // A slider drag passes many values and each set_connections call writes settings.json, so only the
   // value it rests on is sent. Until Rust answers, the slider shows the dragged value.
@@ -200,6 +202,15 @@ export function Settings() {
         run: () => set({ ...lookDefaults }),
       },
     });
+  const checkNow = async () => {
+    if (!inTauri) return notify("this needs the app window", "var(--yellow)");
+    setUpdateText("checking…");
+    try {
+      setUpdateText(await invoke<string>("check_update"));
+    } catch (e) {
+      setUpdateText(errorText(e));
+    }
+  };
   const sample = status("idle", true);
 
   return (
@@ -253,11 +264,11 @@ export function Settings() {
         </div>
         <div style={column}>
         <Group tag="closing the window">
-          <Choice options={[["tray", "keep downloading in the tray"], ["quit", "always quit"]]} value={closeToTray ? "tray" : "quit"} onPick={(v) => settingsCall("set_behavior", { closeToTray: v === "tray", notifications })} />
+          <Choice options={[["tray", "keep downloading in the tray"], ["quit", "always quit"]]} value={closeToTray ? "tray" : "quit"} onPick={(v) => settingsCall("set_behavior", { closeToTray: v === "tray", notifications, checkUpdates })} />
           <span className="muted">with nothing downloading, closing always quits · the tray icon shows the speed and can pause, resume or quit</span>
         </Group>
         <Group tag="notifications">
-          <Check on={notifications} label="notify when a torrent is saved or a download fails" onToggle={() => settingsCall("set_behavior", { closeToTray, notifications: !notifications })} />
+          <Check on={notifications} label="notify when a torrent is saved or a download fails" onToggle={() => settingsCall("set_behavior", { closeToTray, notifications: !notifications, checkUpdates })} />
           <span className="muted">not while the window is in front</span>
         </Group>
         <Group tag="startup intro">
@@ -275,6 +286,14 @@ export function Settings() {
           <div style={{ display: "flex", gap: 6 }}>
             <button className="btn" onClick={() => set({ screen: "signin" })}>sign in again</button>
             <button className="btn danger" onClick={signOut}>sign out</button>
+          </div>
+        </Group>
+        <Group tag="updates">
+          <Check on={checkUpdates} label="check for updates" onToggle={() => settingsCall("set_behavior", { closeToTray, notifications, checkUpdates: !checkUpdates })} />
+          <span className="muted">asks github at start and every few hours · installs at start when nothing downloads, else only tells</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button className="btn" onClick={checkNow}>check now</button>
+            <span className="muted">{updateText}</span>
           </div>
         </Group>
         <Group tag="about">

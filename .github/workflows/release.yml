@@ -1,6 +1,6 @@
 # Builds the Windows release on a version tag (v0.1.0 and so on) and attaches the setup and
-# portable exe to a draft release. Release binaries are built only here, never on a local
-# machine, because Rust binaries embed the build machine's paths.
+# portable exe, plus latest.json for the app's updater, to a draft release. Release binaries are
+# built only here, never on a local machine, because Rust binaries embed the build machine's paths.
 name: release
 
 on:
@@ -26,20 +26,47 @@ jobs:
         run: |
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
           test "${GITHUB_REF_NAME}" = "v${version}" || { echo "tag ${GITHUB_REF_NAME} does not match version ${version}"; exit 1; }
+      - name: Update signing is set up
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          test -n "$TAURI_SIGNING_PRIVATE_KEY" || { echo "the repo secret TAURI_SIGNING_PRIVATE_KEY is missing"; exit 1; }
+          test -n "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" || { echo "the repo secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD is missing"; exit 1; }
+          key=$(node -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")
+          test "$key" != "REPLACE_WITH_UPDATE_PUBLIC_KEY" || { echo "plugins.updater.pubkey in src-tauri/tauri.conf.json is still the placeholder"; exit 1; }
       - run: npm ci
       # The Rust build embeds the frontend, so it is built first.
       - run: npm run build
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
+      # The signing key makes the setup exe's .sig for the updater.
       - name: Build
         run: npx tauri build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - name: Draft release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           version="${GITHUB_REF_NAME#v}"
+          setup="hakobu_${version}_x64-setup.exe"
+          portable="hakobu_${version}_x64-portable.exe"
           mkdir out
-          cp src-tauri/target/release/bundle/nsis/*-setup.exe "out/hakobu_${version}_x64-setup.exe"
-          cp src-tauri/target/release/hakobu.exe "out/hakobu_${version}_x64-portable.exe"
-          gh release create "${GITHUB_REF_NAME}" out/*.exe --draft --title "hakobu ${version}" --notes "Unofficial client, not affiliated with TorBox. Unsigned: Windows SmartScreen warns on first start, see the README."
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "out/${setup}"
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe.sig "out/${setup}.sig"
+          cp src-tauri/target/release/hakobu.exe "out/${portable}"
+          npx tauri signer sign --app-version "${version}" "out/${portable}"
+          # The portable entry is the custom target the bare exe asks for.
+          node -e '
+            const fs = require("fs");
+            const [version, base, setup, portable] = process.argv.slice(1);
+            const entry = (file) => ({ signature: fs.readFileSync(`out/${file}.sig`, "utf8").trim(), url: `${base}/${file}` });
+            fs.writeFileSync("out/latest.json", JSON.stringify({ version, platforms: { "windows-x86_64": entry(setup), "windows-x86_64-portable": entry(portable) } }, null, 2));
+          ' "${version}" "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}" "${setup}" "${portable}"
+          gh release create "${GITHUB_REF_NAME}" out/*.exe out/latest.json --draft --title "hakobu ${version}" --notes "Unofficial client, not affiliated with TorBox. Unsigned: Windows SmartScreen warns on first start, see the README."

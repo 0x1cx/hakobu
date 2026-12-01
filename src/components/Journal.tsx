@@ -1,7 +1,7 @@
 import { Tile } from "./Tile";
 import { useData } from "../api";
 
-const kindColor = { add: "var(--cyan)", cache: "var(--accent)", done: "var(--green)", warn: "var(--red)" };
+const kindColor = { add: "var(--cyan)", cache: "var(--accent)", done: "var(--green)", warn: "var(--red)", update: "var(--blue)" };
 
 export function Journal() {
   const { journal } = useData();

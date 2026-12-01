@@ -34,6 +34,9 @@ export async function startLocal() {
   const set = useStore.getState().set;
   listen<Progress>("dl-progress", (e) => set({ jobs: e.payload.jobs, today: e.payload.today }));
   listen<Entry>("journal", (e) => set({ journal: [e.payload, ...useStore.getState().journal].slice(0, 200) }));
+  // A note from before the page listened is taken once.
+  await listen<string>("update-note", (e) => notify(e.payload, "var(--blue)"));
+  invoke<string | null>("take_update_note").then((t) => t && notify(t, "var(--blue)"));
   const [p, journal, picks, dl] = await Promise.all([invoke<Progress>("downloads"), invoke<Entry[]>("journal"), invoke<Pick[]>("picks"), invoke<DlSettings>("settings")]);
   set({ jobs: p.jobs, today: p.today, journal, picks, dl });
 }

@@ -337,6 +337,7 @@ pub struct SettingsView {
     magnet_handler: bool,
     close_to_tray: bool,
     notifications: bool,
+    check_updates: bool,
     /// Which native window effects this Windows version can draw.
     mica: bool,
     acrylic: bool,
@@ -348,7 +349,7 @@ fn settings_view(state: &AppState) -> SettingsView {
     let s = state.settings.lock().unwrap();
     let image_path = s.look.image.as_ref().map(|f| state.wallpaper_dir.join(f).to_string_lossy().into_owned());
     let (mica, acrylic) = effects_supported();
-    SettingsView { download_dir, per_file: s.per_file, cap: s.cap, look: s.look.clone(), image_path, magnet_handler: s.magnet_handler, close_to_tray: s.close_to_tray, notifications: s.notifications, mica, acrylic }
+    SettingsView { download_dir, per_file: s.per_file, cap: s.cap, look: s.look.clone(), image_path, magnet_handler: s.magnet_handler, close_to_tray: s.close_to_tray, notifications: s.notifications, check_updates: s.check_updates, mica, acrylic }
 }
 
 // Mica needs Windows 11 (build 22000), acrylic Windows 10 1809 (build 17763). Tauri does not
@@ -472,13 +473,14 @@ pub fn set_magnet_handler(app: tauri::AppHandle, state: State<'_, AppState>, on:
     Ok(settings_view(&state))
 }
 
-/// Whether closing the window while downloading keeps the app in the tray, and whether to notify.
+/// Whether closing the window while downloading keeps the app in the tray, whether to notify, and whether to check for updates.
 #[tauri::command]
-pub fn set_behavior(state: State<'_, AppState>, close_to_tray: bool, notifications: bool) -> SettingsView {
+pub fn set_behavior(state: State<'_, AppState>, close_to_tray: bool, notifications: bool, check_updates: bool) -> SettingsView {
     {
         let mut s = state.settings.lock().unwrap();
         s.close_to_tray = close_to_tray;
         s.notifications = notifications;
+        s.check_updates = check_updates;
         settings::save(&state.settings_file, &*s);
     }
     settings_view(&state)
@@ -502,4 +504,16 @@ pub fn take_magnet(state: State<'_, AppState>) -> Option<String> {
 pub fn note_cached(state: State<'_, AppState>, name: String) {
     let name: String = name.chars().filter(|c| !c.is_control()).take(200).collect();
     state.dl.note("cache", format!("{name} was already cached, ready instantly"));
+}
+
+/// The "check now" button in Settings.
+#[tauri::command]
+pub async fn check_update(app: tauri::AppHandle) -> Result<String, ApiError> {
+    crate::update::check_now(&app).await
+}
+
+/// An update note that came before the page listened, once.
+#[tauri::command]
+pub fn take_update_note() -> Option<String> {
+    crate::update::take_note()
 }

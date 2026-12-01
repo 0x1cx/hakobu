@@ -85,7 +85,7 @@ export const queue: QueueItem[] = [
   },
 ];
 
-export type JournalKind = "add" | "cache" | "done" | "warn";
+export type JournalKind = "add" | "cache" | "done" | "warn" | "update";
 
 export const journal: { time: string; kind: JournalKind; text: string }[] = [
   { time: "19:31:02", kind: "done", text: "Sintel.2010.4K.mkv saved to Downloads\\torbox" },

@@ -9,6 +9,7 @@ mod renamed;
 mod settings;
 mod state;
 mod tray;
+mod update;
 
 use api::ApiError;
 use downloader::{Config, Downloader, Event, Links, State};
@@ -126,6 +127,7 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .on_webview_event(commands::on_webview_event)
         .on_window_event(tray::on_window_event)
         .setup(|app| {
@@ -137,6 +139,12 @@ pub fn run() {
             // A moved portable exe points the handler at itself again, while the switch is on.
             if let Some(reg) = settings.magnet_registration.as_ref().filter(|_| settings.magnet_handler).and_then(|r| handler::refresh(app.handle(), r, renamed)) {
                 settings.magnet_registration = Some(reg);
+                settings::save(&settings_file, &settings);
+            }
+            let version = app.package_info().version.to_string();
+            let updated = settings.last_version.as_ref().is_some_and(|v| *v != version);
+            if settings.last_version.as_ref() != Some(&version) {
+                settings.last_version = Some(version.clone());
                 settings::save(&settings_file, &settings);
             }
             let saved: Saved = settings::load(&state_file);
@@ -167,6 +175,10 @@ pub fn run() {
                 round_corners(&win);
             }
             tauri::async_runtime::spawn(forward(app.handle().clone(), rx));
+            if updated {
+                update::note(app.handle(), format!("updated to {version}"));
+            }
+            update::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -204,6 +216,8 @@ pub fn run() {
             commands::take_magnet,
             commands::open_default_apps,
             commands::note_cached,
+            commands::check_update,
+            commands::take_update_note,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

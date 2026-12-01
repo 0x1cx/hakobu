@@ -92,16 +92,24 @@ fn send(app: &AppHandle, title: &str, body: &str) {
     let _ = app.notification().builder().title(title).body(no_links(body)).show();
 }
 
+/// Notifications are off, or the window is in front.
+fn quiet(app: &AppHandle) -> bool {
+    !app.state::<AppState>().settings.lock().unwrap().notifications || app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
+}
+
+/// A notification that follows the same rules as the download ones.
+pub fn tell(app: &AppHandle, title: &str, body: &str) {
+    if !quiet(app) {
+        send(app, title, body);
+    }
+}
+
 /// Notifies about finished and failed downloads, unless notifications are off or the window is in front.
 pub fn notify(app: &AppHandle, before: &Seen, now: &[Record]) {
+    if quiet(app) {
+        return;
+    }
     let state = app.state::<AppState>();
-    if !state.settings.lock().unwrap().notifications {
-        return;
-    }
-    let front = app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
-    if front {
-        return;
-    }
     // Only the folder's own name, never its full path.
     let folder = state.download_dir().file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     for (title, body) in news(before, now, &folder) {

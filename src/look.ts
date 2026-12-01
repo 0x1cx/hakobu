@@ -30,7 +30,7 @@ export function wallpaperMode(chosen: Wallpaper, effect: NativeEffect, effects: 
 
 // Mirror of SettingsView in src-tauri/src/commands.rs.
 type Look = { wallpaper: string; image: string | null; effect: string; blur: number; dim: number; theme: string; accent: string; kaomoji: boolean; intro: boolean };
-export type SettingsView = { download_dir: string; per_file: number; cap: number; look: Look; image_path: string | null; magnet_handler: boolean; close_to_tray: boolean; notifications: boolean; mica: boolean; acrylic: boolean };
+export type SettingsView = { download_dir: string; per_file: number; cap: number; look: Look; image_path: string | null; magnet_handler: boolean; close_to_tray: boolean; notifications: boolean; check_updates: boolean; mica: boolean; acrylic: boolean };
 
 // Values from the file are checked here; anything unknown falls back to the default.
 const one = <T extends string>(v: string, list: readonly T[], fallback: T) => (list.includes(v as T) ? (v as T) : fallback);
@@ -51,6 +51,7 @@ export function fromView(s: SettingsView) {
     magnetHandler: s.magnet_handler,
     closeToTray: s.close_to_tray,
     notifications: s.notifications,
+    checkUpdates: s.check_updates,
     effects: { mica: s.mica, acrylic: s.acrylic },
   };
 }

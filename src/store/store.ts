@@ -30,6 +30,7 @@ type State = {
   /** Closing the window while downloading keeps the app in the tray; off means closing always quits. */
   closeToTray: boolean;
   notifications: boolean;
+  checkUpdates: boolean;
   /** The text in the add bar on the Downloads screen. A clicked magnet: link lands here. */
   prompt: string;
   introOn: boolean;
@@ -76,6 +77,7 @@ export const useStore = create<State>((set) => ({
   magnetHandler: false,
   closeToTray: true,
   notifications: true,
+  checkUpdates: true,
   prompt: "",
   introOn: true,
   intro: playIntro ? "playing" : "off",
