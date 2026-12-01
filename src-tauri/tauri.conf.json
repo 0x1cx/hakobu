@@ -35,7 +35,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "REPLACE_WITH_UPDATE_PUBLIC_KEY",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZGM0VGRUNEQTMwMzNEMDgKUldRSVBRT2p6ZjQrYjhnTlUwWFBBT0x1RHlvZ2g5Rk9BYkJsRWNPRjM3b3NSS201Ymc1dTNZN2wK",
       "endpoints": ["https://github.com/0x1cx/hakobu/releases/latest/download/latest.json"],
       "requireSignedVersion": true,
       "windows": {

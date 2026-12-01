@@ -4,11 +4,24 @@
 use crate::api::ApiError;
 use keyring::{Entry, Error};
 
-const SERVICE: &str = "app.hakobu.desktop";
 const ACCOUNT: &str = "torbox-api-key";
+
+/// The credential is stored under the app identifier, so a copy under another identifier (a dev or test copy) never reads the real key.
+static SERVICE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn init(identifier: &str) {
+    let _ = SERVICE.set(identifier.to_string());
+}
+
+fn service() -> &'static str {
+    SERVICE.get().map_or(crate::renamed::ID, String::as_str)
+}
 
 /// A key stored before 0.3.0, under the app's earlier name, moves to the new name the first time it is asked for.
 fn adopt_old() -> Option<String> {
+    if service() != crate::renamed::ID {
+        return None;
+    }
     let old = Entry::new(crate::renamed::OLD_ID, ACCOUNT).ok()?;
     let key = old.get_password().ok()?;
     save(&key).ok()?;
@@ -17,7 +30,7 @@ fn adopt_old() -> Option<String> {
 }
 
 fn entry() -> Result<Entry, ApiError> {
-    Entry::new(SERVICE, ACCOUNT).map_err(store_error)
+    Entry::new(service(), ACCOUNT).map_err(store_error)
 }
 
 // keyring errors describe the store, not the secret, but keep them short anyway.

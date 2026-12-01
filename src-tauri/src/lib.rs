@@ -116,6 +116,9 @@ fn round_corners(_win: &tauri::WebviewWindow) {}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Before anything can ask for the key.
+    auth::init(&context.config().identifier);
     tauri::Builder::default()
         // First, so a second launch hands its arguments over and quits before anything else starts.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -219,7 +222,7 @@ pub fn run() {
             commands::check_update,
             commands::take_update_note,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while running tauri application")
         .run(|app, ev| {
             if let RunEvent::Exit = ev {

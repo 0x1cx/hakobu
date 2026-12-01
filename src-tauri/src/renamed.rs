@@ -5,7 +5,7 @@
 use std::path::Path;
 
 pub const OLD_ID: &str = "app.torboxclient.desktop";
-const ID: &str = "app.hakobu.desktop";
+pub const ID: &str = "app.hakobu.desktop";
 
 fn has_data(dir: &Path) -> bool {
     dir.join("settings.json").exists() || dir.join("state.json").exists()
