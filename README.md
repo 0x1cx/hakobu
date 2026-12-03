@@ -4,13 +4,15 @@ Unofficial client, not affiliated with TorBox.
 
 A Windows desktop app that sends magnet links and .torrent files to [TorBox](https://torbox.app), a cloud torrent service, then downloads the finished files to your PC over fast multi-connection HTTP. TorBox does the peer-to-peer part in its cloud; this app never joins a swarm. The look is frosted glass over a drawn wallpaper, terminal styling, and a small ASCII cat called hako.
 
-Status: early. You can sign in, add magnets and .torrent files, see what TorBox is fetching and what is on your account, remove items, retry stalled ones, and download files to your PC with several connections per file, pause, resume (also after a restart), and "get when ready" for torrents TorBox is still fetching. Every setting is saved: download folder, connections, wallpaper (the drawn scene, your own image, or none), window effect, glass blur and dim (with a button that resets the look), 25 dark themes, an accent from the theme or any color, kaomoji, the startup intro, closing to the tray and notifications. The app can also open `magnet:` links you click in the browser (off by default, see below). The journal keeps its last 200 lines across restarts.
+![The downloads screen, shown with sample data](design/screenshot-downloads.png)
+
+Status: early. You can sign in, add magnets and .torrent files, see what TorBox is fetching and what is on your account, remove items, retry stalled ones, and download files to your PC with several connections per file, pause, resume (also after a restart), and "get when ready" for torrents TorBox is still fetching. Every setting is saved: download folder, connections, wallpaper (the drawn scene, your own image, or none), window effect, glass blur and dim (with a button that resets the look), 25 dark themes, an accent from the theme or any color, kaomoji, the startup intro, closing to the tray and notifications. The app can also open `magnet:` links you click in the browser (off by default, see below). The journal keeps its last 200 lines across restarts. The app updates itself from the GitHub releases.
 
 ## Install
 
 Unofficial client, not affiliated with TorBox.
 
-Each release on the GitHub releases page has two files:
+Get the newest version from the [latest release](../../releases/latest). Each release has two files:
 
 - `hakobu_<version>_x64-setup.exe` installs the app for your Windows user only, no admin rights needed, with a Start menu entry and an uninstaller.
 - `hakobu_<version>_x64-portable.exe` is the same app as a single file you can run from any folder, without installing.
@@ -26,6 +28,10 @@ Notifications need the setup build: Windows only shows them for apps with a Star
 ## Updates
 
 The app updates itself from this repo's GitHub releases. At start it checks for a newer version; if there is one and nothing is downloading, it downloads it, checks its signature, installs it and starts again, then says "updated to <version>" in the journal. With a download running it waits for the next start. While the app is open it checks again every few hours and only tells you ("version x.y.z is available · restart to update"), never installing while you use it. The setup build installs the update with the normal installer, showing only a progress bar. The portable build replaces its own file: the new exe takes the old one's name, and the old one is kept as `<name>.old.exe` until the next start deletes it. If its folder is not writable, it keeps running the old version and says to get the new one from the releases page. Turn it off with "check for updates" under Settings; "check now" there only checks.
+
+## Load on TorBox
+
+TorBox asked that clients go easy on its servers, so the defaults are low: 8 connections per file and 16 in total. Settings allows up to 16 per file and 32 in total. The app asks TorBox for a fresh list every 30 seconds while something is being fetched, and every 5 seconds for at most a minute right after you send a torrent, until it shows up. Otherwise it reads the cached list once a minute. When TorBox answers that there were too many requests, the app waits as long as TorBox says before asking again.
 
 ## Tray and notifications
 
